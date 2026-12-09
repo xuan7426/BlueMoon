@@ -1,0 +1,1203 @@
+# BlueMoon v1.0 --- Project Context & Backend Handover
+
+> **Mục đích tài liệu:** Đây là README bàn giao ngữ cảnh dự án. Một AI
+> hoặc Developer mới đọc file này cần hiểu được bài toán, phạm vi v1.0,
+> tài liệu đã có, thiết kế hiện tại, phân công Backend, trạng thái
+> source code, các quyết định còn mở và việc cần làm tiếp theo.
+>
+> **Mốc trạng thái:** 09/12/2026\
+> **Phạm vi tài liệu:** Tập trung vào Backend. Frontend ReactJS do thành
+> viên khác phụ trách, không nằm trong phân công của hai Backend
+> Developer.
+
+------------------------------------------------------------------------
+
+## 0. Hướng dẫn cho AI/Developer tiếp nhận dự án
+
+Khi đọc README này:
+
+1.  Xem đây là tài liệu tổng hợp ngữ cảnh, không phải bằng chứng rằng
+    mọi chức năng đã được code.
+2.  Phân biệt rõ:
+    -   **Đã có trong tài liệu:** yêu cầu, Use Case, UML, SQL nháp.
+    -   **Đã có trong source snapshot:** project Spring Boot skeleton.
+    -   **Đã lên kế hoạch:** cấu trúc file Flowcode và phân công.
+    -   **Chưa triển khai/ chưa xác minh:** API nghiệp vụ,
+        Entity/Repository thực tế, database MySQL chạy được,
+        Security/JWT, kiểm thử và tích hợp.
+3.  Không tự ý mở rộng phạm vi v1.0 bằng các chức năng v2.0.
+4.  Không tự ý thay đổi schema, nghiệp vụ thanh toán, quan hệ căn hộ--cư
+    dân hoặc API Contract khi chưa đối chiếu tài liệu và thống nhất giữa
+    hai Backend Developer.
+5.  Khi được yêu cầu tiếp tục code, trước tiên kiểm tra source code mới
+    nhất trong repository. ZIP được cung cấp là snapshot tại thời điểm
+    bàn giao, không đảm bảo phản ánh trạng thái Git hiện tại.
+6.  Không coi file `BlueMoon_Backend_Flowcode.xlsx` là danh sách file đã
+    tồn tại. Đó là **cấu trúc file mục tiêu/đề xuất**.
+7.  Không chạy nguyên file SQL nháp trên MySQL: file hiện tại có cú pháp
+    PostgreSQL và một số chú thích không phải cú pháp SQL hợp lệ.
+
+------------------------------------------------------------------------
+
+## 1. Tổng quan dự án
+
+### 1.1. Tên và mục tiêu
+
+**BlueMoon --- Apartment Management and Fee Collection System**
+
+Phần mềm quản lý thông tin căn hộ, cư dân và hoạt động thu các khoản
+phí/đóng góp tại chung cư BlueMoon. Mục tiêu là thay thế cách quản lý
+thu phí thủ công bằng giấy tờ và Excel, hỗ trợ Ban quản trị lưu trữ dữ
+liệu tập trung, lập danh sách phải thu, ghi nhận thanh toán, tra cứu và
+thống kê.
+
+Theo đề bài, chung cư BlueMoon nằm tại ngã tư Văn Phú, khởi công năm
+2021 và hoàn thành năm 2023. Mô tả đề bài nêu diện tích xây dựng 450 m²,
+30 tầng gồm tầng kiot, tầng đế, tầng nhà ở và tầng penthouse.
+
+### 1.2. Công nghệ được yêu cầu
+
+  -----------------------------------------------------------------------
+  Thành phần                          Công nghệ
+  ----------------------------------- -----------------------------------
+  Backend                             Java, Spring Boot
+
+  Frontend                            ReactJS
+
+  Database                            MySQL Server
+
+  Giao tiếp                           Backend cung cấp API cho Frontend
+
+  Quản lý mã nguồn                    Git/GitHub (nhóm cần tiếp tục thống
+                                      nhất workflow)
+  -----------------------------------------------------------------------
+
+**Phạm vi của hai Developer trong README này:** Backend Java/Spring Boot
+và MySQL. Không phân tích hoặc giao việc Frontend.
+
+### 1.3. Phạm vi phiên bản
+
+#### v1.0 --- Phạm vi đang thực hiện
+
+-   Quản lý thông tin căn hộ.
+-   Quản lý thông tin cư dân và nhân khẩu.
+-   Quản lý biến động nhân khẩu.
+-   Quản lý tạm trú, tạm vắng.
+-   Quản lý thông tin tài khoản Admin, đăng nhập và đổi mật khẩu.
+-   Quản lý loại khoản thu.
+-   Lập danh sách phí phải đóng theo căn hộ/kỳ thu.
+-   Ghi nhận thanh toán và lịch sử thanh toán.
+-   Quản lý/tra cứu phiếu thu.
+-   Quản lý các khoản đóng góp tự nguyện.
+-   Tra cứu, tìm kiếm và thống kê.
+
+#### v2.0 --- Không triển khai trong phạm vi hiện tại
+
+Đề bài nêu các chức năng dự kiến phát triển ở phiên bản tiếp theo:
+
+-   Quản lý phương tiện đăng ký.
+-   Thu phí gửi xe máy và ô tô theo tháng.
+-   Thu hộ điện, nước, Internet theo thông báo của nhà cung cấp.
+
+File SQL nháp hiện có bảng `phuong_tien`; sự xuất hiện của bảng này
+**không có nghĩa** chức năng phương tiện đã được đưa vào v1.0. Cần loại
+khỏi triển khai v1.0 hoặc đánh dấu là phần chuẩn bị cho v2.0 nếu nhóm
+thống nhất.
+
+------------------------------------------------------------------------
+
+## 2. Actors và quy tắc phạm vi
+
+Tài liệu đặc tả Use Case xác định ba đối tượng:
+
+  -----------------------------------------------------------------------
+  Actor/đối tượng                     Vai trò
+  ----------------------------------- -----------------------------------
+  Admin (Ban quản trị)                Actor chính, đăng nhập và thao tác
+                                      các chức năng quản lý
+
+  Cư dân                              Đối tượng dữ liệu được Admin quản
+                                      lý; không có tài khoản đăng nhập
+                                      trong v1.0
+
+  Cơ quan chức năng                   Bên ngoài có thể yêu cầu thông tin;
+                                      tài liệu chưa yêu cầu đăng nhập
+                                      hoặc tích hợp trực tiếp với hệ
+                                      thống
+  -----------------------------------------------------------------------
+
+### 2.1. Quy tắc đăng nhập
+
+-   Chỉ Admin là người sử dụng hệ thống trong v1.0.
+-   Không xây dựng Resident Login/Resident Authentication.
+-   Tất cả API nghiệp vụ cần được bảo vệ phù hợp với yêu cầu xác thực
+    Admin.
+-   UC01 có tên "Đăng ký tài khoản", nhưng tài liệu chưa chốt đầy đủ cơ
+    chế cấp quyền đăng ký. Tài liệu đặc tả đề xuất chỉ người thuộc Ban
+    quản trị được phép đăng ký; tài khoản đầu tiên có thể được khởi
+    tạo/cấp bởi người triển khai.
+-   **Quyết định dự án cần giữ khi triển khai:** nhóm từng chốt mô hình
+    chỉ có một tài khoản Admin chính. Cần đối chiếu lại quyết định này
+    với UC01 và thống nhất cách tạo/cấp tài khoản trước khi triển khai
+    đăng ký công khai. Không tự mở chức năng tạo nhiều Admin nếu chưa có
+    quyết định thay đổi.
+
+### 2.2. Phân biệt phí bắt buộc và đóng góp tự nguyện
+
+**Phí bắt buộc:** - Phí dịch vụ chung cư: thu hàng tháng, tính theo diện
+tích căn hộ × đơn giá/m². - Phí quản lý chung cư: thu hàng tháng, tính
+theo diện tích căn hộ × đơn giá/m².
+
+Đề bài nêu phí dịch vụ ở mức tham khảo 2.500--16.500 đồng/m²/tháng và
+phí quản lý từ 7.000 đồng/m². Đơn giá thực tế phải do Ban quản trị thiết
+lập theo chính sách áp dụng.
+
+**Khoản đóng góp tự nguyện:** - Quỹ vì người nghèo. - Quỹ biển đảo. -
+Quỹ từ thiện và các đợt vận động tương tự.
+
+Nguyên tắc bắt buộc: - Đóng góp tự nguyện không phải công nợ bắt buộc. -
+Không đánh dấu hộ không tham gia đóng góp là "còn nợ". - Số tiền thực tế
+đóng góp có thể khác mức đề xuất. - Thống kê đóng góp phải dựa trên số
+tiền thực nhận.
+
+------------------------------------------------------------------------
+
+## 3. Danh sách 31 Use Case v1.0
+
+Tài liệu đặc tả Actor/Use Case do nhóm cung cấp chia 31 UC thành 7 nhóm.
+Tất cả UC dưới đây do Admin thực hiện.
+
+### Nhóm 1 --- Quản lý tài khoản và đăng nhập
+
+  Mã     Use Case
+  ------ ---------------------------
+  UC01   Đăng ký tài khoản
+  UC02   Đăng nhập
+  UC03   Quản lý thông tin cá nhân
+  UC04   Đổi mật khẩu
+
+### Nhóm 2 --- Quản lý căn hộ
+
+  Mã     Use Case
+  ------ ---------------------------
+  UC05   Thêm căn hộ
+  UC06   Cập nhật thông tin căn hộ
+  UC07   Xóa căn hộ
+  UC08   Xem chi tiết căn hộ
+  UC09   Tìm kiếm căn hộ
+
+### Nhóm 3 --- Quản lý cư dân và nhân khẩu
+
+  Mã     Use Case
+  ------ -----------------------------
+  UC10   Thêm cư dân
+  UC11   Cập nhật thông tin cư dân
+  UC12   Xóa cư dân
+  UC13   Xem chi tiết cư dân
+  UC14   Quản lý biến động nhân khẩu
+  UC15   Quản lý tạm trú, tạm vắng
+
+### Nhóm 4 --- Quản lý các khoản thu
+
+  Mã     Use Case
+  ------ ------------------------
+  UC16   Tạo khoản thu
+  UC17   Cập nhật khoản thu
+  UC18   Xóa khoản thu
+  UC19   Xem chi tiết khoản thu
+  UC20   Tra cứu khoản thu
+
+### Nhóm 5 --- Quản lý thu phí
+
+  Mã     Use Case
+  ------ --------------------------------
+  UC21   Lập danh sách phí phải đóng
+  UC22   Ghi nhận thu phí
+  UC23   Xem chi tiết khoản thanh toán
+  UC24   Quản lý phiếu thu
+  UC25   Tra cứu lịch sử thu phí
+  UC26   Cập nhật trạng thái thanh toán
+
+### Nhóm 6 --- Tra cứu và tìm kiếm
+
+  Mã     Use Case
+  ------ -----------------------------
+  UC27   Tra cứu thông tin tổng hợp
+  UC28   Tra cứu thông tin nhân khẩu
+
+### Nhóm 7 --- Thống kê tình hình thu phí
+
+  Mã     Use Case
+  ------ ---------------------------------------
+  UC29   Thống kê tổng quan thu phí
+  UC30   Thống kê theo loại khoản thu
+  UC31   Thống kê các khoản đóng góp tự nguyện
+
+### 3.1. Các luồng nghiệp vụ quan trọng
+
+**UC01 --- Đăng ký Admin** 1. Nhập họ tên, username, email, số điện
+thoại, mật khẩu và xác nhận mật khẩu. 2. Backend kiểm tra dữ liệu bắt
+buộc. 3. Kiểm tra username/email trùng. 4. Kiểm tra mật khẩu xác nhận.
+5. Mã hóa mật khẩu và lưu tài khoản. 6. Trả kết quả.
+
+Cơ chế ai được quyền tạo Admin cần được chốt; không mở đăng ký cư dân.
+
+**UC02 --- Đăng nhập** 1. Nhận username/password. 2. Tìm tài khoản, kiểm
+tra mật khẩu và trạng thái. 3. Nếu hợp lệ, tạo phiên/token xác thực. 4.
+Nếu sai hoặc tài khoản bị khóa, từ chối đăng nhập.
+
+**UC05--UC09 --- Căn hộ** - Thêm, sửa, xóa, xem chi tiết, tìm kiếm. - Dữ
+liệu gồm mã căn hộ, số phòng, tầng, diện tích, loại căn hộ, trạng thái
+sử dụng và chủ hộ/người đại diện. - Mã căn hộ phải duy nhất. - Nếu căn
+hộ đã có cư dân hoặc lịch sử thu phí, ưu tiên ngừng sử dụng/đổi trạng
+thái thay vì xóa vật lý.
+
+**UC10--UC15 --- Cư dân/nhân khẩu** - Quản lý họ tên, ngày sinh, giới
+tính, CCCD, điện thoại, email, địa chỉ, căn hộ, quan hệ với chủ hộ và
+trạng thái cư trú. - Ghi nhận tăng/giảm nhân khẩu, chuyển đến/chuyển đi,
+thay đổi thông tin. - Quản lý hồ sơ tạm trú/tạm vắng với ngày bắt đầu,
+ngày kết thúc dự kiến, địa chỉ và lý do. - Cần lưu lịch sử thay đổi,
+không chỉ ghi đè trạng thái hiện tại.
+
+**UC16--UC20 --- Loại khoản thu** - Tạo, cập nhật, xóa/ngừng áp dụng,
+xem và tra cứu khoản thu. - Thuộc tính gồm mã, tên, nhóm khoản thu, mô
+tả, đơn giá, đơn vị tính, cách tính, chu kỳ, ngày áp dụng và trạng
+thái. - Khi đơn giá thay đổi, giá mới áp dụng cho kỳ thu mới; không thay
+đổi ngược số tiền của khoản phải thu đã lập. - Khoản thu đã được sử dụng
+hoặc đã có giao dịch không nên xóa vật lý.
+
+**UC21 --- Lập danh sách phí phải đóng** 1. Chọn kỳ/đợt thu. 2. Chọn
+loại khoản thu và phạm vi căn hộ. 3. Backend lấy dữ liệu căn hộ, diện
+tích và đơn giá có hiệu lực. 4. Tính số tiền dự kiến cho từng căn hộ. 5.
+Với đóng góp tự nguyện, Admin thiết lập mức đề xuất nếu cần. 6. Hiển thị
+bản xem trước. 7. Admin xác nhận. 8. Lưu khoản phải thu.
+
+Ví dụ theo đặc tả: căn hộ 70 m², phí dịch vụ 5.000 đồng/m² và phí quản
+lý 7.000 đồng/m²: - Phí dịch vụ: 350.000 đồng. - Phí quản lý: 490.000
+đồng. - Tổng: 840.000 đồng/tháng.
+
+**UC22 --- Ghi nhận thanh toán** 1. Tìm căn hộ/chủ hộ. 2. Hiển thị khoản
+phải thu, kỳ thu, số phải đóng, đã đóng và còn lại. 3. Admin nhập số
+tiền thực nhận, phương thức, ngày thanh toán và ghi chú. 4. Backend kiểm
+tra số tiền. 5. Lưu giao dịch và cập nhật trạng thái khoản phải thu. 6.
+Tạo dữ liệu phiếu thu/biên nhận. 7. Trả kết quả.
+
+Các trạng thái cơ bản: - Chưa thanh toán. - Đã thanh toán một phần. - Đã
+thanh toán.
+
+Hỗ trợ thanh toán nhiều lần/đóng một phần theo luồng nghiệp vụ. Backend
+phải tự tính lại số dư, không tin số tiền còn thiếu do Frontend gửi.
+
+**UC23--UC26 --- Chi tiết, phiếu thu, lịch sử, điều chỉnh** - Tra cứu
+giao dịch theo mã căn hộ, loại khoản thu, thời gian và trạng thái. -
+Phiếu thu có mã, căn hộ, khoản thu, kỳ, số tiền, ngày và người ghi
+nhận. - Điều chỉnh giao dịch cần lý do và lưu lịch sử thay đổi. - Không
+sửa/xóa giao dịch đã xác nhận mà không để lại dấu vết.
+
+**UC27--UC28 --- Tra cứu** - Tra cứu tổng hợp căn hộ, cư dân, khoản thu
+và lịch sử thu phí. - Tra cứu nhân khẩu theo họ tên, CCCD, mã căn hộ,
+tầng, trạng thái cư trú. - Cần giới hạn dữ liệu cá nhân được trả về và
+tránh ghi log thông tin nhạy cảm.
+
+**UC29--UC31 --- Thống kê** - Tổng phải thu, tổng đã thu, tổng còn phải
+thu, tỷ lệ thu. - Thống kê theo loại khoản thu và kỳ/thời gian. - Thống
+kê đóng góp: tổng tiền nhận, số hộ tham gia, danh sách hộ và số tiền
+thực tế từng hộ. - Không tính hộ không đóng góp tự nguyện vào công nợ.
+
+------------------------------------------------------------------------
+
+## 4. Tài liệu và file đã được cung cấp
+
+Các tài liệu dưới đây là nguồn đầu vào của dự án tại thời điểm lập
+README.
+
+  ----------------------------------------------------------------------------------
+  Tài liệu                           Nội dung / vai trò      Trạng thái
+  ---------------------------------- ----------------------- -----------------------
+  `De tai bai tap lon (2).pdf`       Đề bài BlueMoon, mô tả  Đã cung cấp
+                                     v1.0/v2.0, công nghệ,   
+                                     các nghiệp vụ chính     
+
+  `Tai lieu bai tap.pdf`             Tài liệu học phần Nhập  Đã cung cấp
+                                     môn Công nghệ phần mềm; 
+                                     tham khảo yêu cầu, UML, 
+                                     MVC, thiết kế dữ liệu,  
+                                     xây dựng và kiểm thử    
+
+  `BlueMoon_UML_Drawio.drawio`       Các Activity Diagram và Đã cung cấp
+                                     Sequence Diagram        
+
+  `bluemoon_v2.txt`                  SQL schema nháp         Đã cung cấp; cần
+                                                             chuyển/chuẩn hóa
+
+  `Markdown đã dán (1).md`           Đặc tả Actor, 31 Use    Đã cung cấp
+                                     Case và luồng chi tiết  
+
+  3 ảnh phân công Backend            Chia việc Dev 1, Dev 2  Đã cung cấp
+                                     và phần chung           
+
+  `Flow Code.xlsx`                   File Excel tham khảo    Chỉ tham khảo cách
+                                     cách trình bày          trình bày, không dùng
+                                     flowcode; mẫu dùng C#   làm kiến trúc/ngôn ngữ
+
+  `BlueMoon_Backend_Flowcode.xlsx`   Flowcode đề xuất cho    Đã tạo trong quá trình
+                                     Backend Java/Spring     làm việc; là kế hoạch,
+                                     Boot                    không phải source code
+
+  Google Docs URL                    Đường dẫn tài liệu đã   Nội dung URL chưa được
+                                     được gửi trong hội      xác minh/đọc trực tiếp
+                                     thoại                   trong phiên này; không
+                                                             suy diễn nội dung
+  ----------------------------------------------------------------------------------
+
+### 4.1. UML hiện có
+
+File `BlueMoon_UML_Drawio.drawio` có 8 diagram:
+
+**Activity Diagram** - AD01 --- Đăng ký tài khoản. - AD02 --- Tạo khoản
+thu. - AD03 --- Thu phí. - AD04 --- Thống kê các khoản đóng góp.
+
+**Sequence Diagram** - SD01 --- Đăng ký tài khoản. - SD02 --- Tạo khoản
+thu. - SD03 --- Thu phí. - SD04 --- Thống kê các khoản đóng góp.
+
+Các diagram này mô tả bốn luồng nghiệp vụ trọng tâm. Chúng chưa đại diện
+cho toàn bộ 31 UC.
+
+Theo kiểm tra file Draw.io được cung cấp, chưa thấy Class Diagram hoặc
+ERD hoàn chỉnh trong file này. Cần tạo bổ sung nếu nhóm cần tài liệu
+thiết kế chi tiết.
+
+### 4.2. Tài liệu môn học được dùng tham khảo
+
+Các phần liên quan trong `Tai lieu bai tap.pdf`: - Chương 6 --- Kỹ nghệ
+yêu cầu phần mềm. - Chương 7 --- Thiết kế phần mềm; tài liệu trình bày
+MVC, mô hình dữ liệu khái niệm/logic và thiết kế lớp. - Chương 8 --- Xây
+dựng phần mềm. - Chương 9 --- Đảm bảo chất lượng phần mềm; có hướng dẫn
+kiểm thử hộp trắng, hộp đen và test case cho đăng nhập, tạo khoản thu,
+thu phí.
+
+Tài liệu môn học là hướng dẫn phương pháp và bài mẫu. Không được hiểu
+các công nghệ/cấu trúc ví dụ trong bài mẫu là thay thế stack đã chốt của
+dự án. BlueMoon sử dụng Java Spring Boot, ReactJS và MySQL.
+
+------------------------------------------------------------------------
+
+## 5. Trạng thái source code hiện tại
+
+### 5.1. Source snapshot đã được cung cấp
+
+Trong ZIP `KTPM_project.zip`, repository có cấu trúc chính:
+
+``` text
+KTPM_project/
+├── De tai bai tap lon (2).pdf
+├── Tai lieu bai tap.pdf
+├── bluemoon_v2.txt
+├── BlueMoon_UML_Drawio.drawio
+└── BlueMoon/
+    ├── README.md
+    ├── .gitignore
+    ├── backend/
+    │   └── demo/
+    │       ├── build.gradle
+    │       ├── settings.gradle
+    │       ├── gradlew
+    │       ├── gradlew.bat
+    │       ├── gradle/wrapper/
+    │       └── src/
+    │           ├── main/
+    │           │   ├── java/com/example/demo/
+    │           │   │   └── DemoApplication.java
+    │           │   └── resources/
+    │           │       └── application.properties
+    │           └── test/java/com/example/demo/
+    │               └── DemoApplicationTests.java
+    └── frontend/
+        └── src/
+            ├── App.js
+            ├── index.js
+            └── routes.js
+```
+
+Frontend trong ZIP mới có các file placeholder; Frontend do thành viên
+khác phụ trách và nằm ngoài phạm vi hai Backend Developer.
+
+### 5.2. Backend hiện có gì?
+
+Trong snapshot: - Có Gradle Wrapper. - Có `build.gradle`,
+`settings.gradle`. - Có `DemoApplication.java` để khởi chạy Spring
+Boot. - Có `application.properties` với
+`spring.application.name=demo`. - Có test khởi tạo mặc định
+`DemoApplicationTests.java`. - `build.gradle` khai báo Java toolchain
+17. - Spring Boot plugin được khai báo phiên bản `4.2.0`. - Dependency
+hiện tại chỉ gồm Spring Boot Starter cơ bản và Spring Boot Test.
+
+### 5.3. Backend chưa có gì trong snapshot?
+
+Chưa thấy triển khai thực tế: - REST Controller nghiệp vụ. - Service
+nghiệp vụ. - Entity/JPA mapping. - Repository. - Kết nối MySQL đã cấu
+hình. - Spring Security. - JWT. - Password hashing. - DTO
+Request/Response. - Validation. - Global Exception Handler. - Database
+migration. - Swagger/OpenAPI. - API nghiệp vụ. - Unit test nghiệp vụ. -
+Integration test nghiệp vụ.
+
+**Kết luận trạng thái code:** Backend mới ở mức project skeleton/khởi
+tạo. Không được báo cáo rằng các module Auth, User, Resident, Apartment,
+Fee, Payment hoặc Statistics đã code xong.
+
+------------------------------------------------------------------------
+
+## 6. SQL schema nháp hiện tại
+
+File `bluemoon_v2.txt` có các bảng sau:
+
+  -----------------------------------------------------------------------
+  Bảng                                Mục đích dự kiến
+  ----------------------------------- -----------------------------------
+  `tai_khoan_admin`                   Tài khoản Admin
+
+  `can_ho`                            Căn hộ
+
+  `cu_dan`                            Cư dân
+
+  `bien_dong_nhan_khau`               Lịch sử biến động nhân khẩu
+
+  `tam_tru_tam_vang`                  Hồ sơ tạm trú/tạm vắng
+
+  `phuong_tien`                       Phương tiện --- thuộc định hướng
+                                      v2.0, chưa triển khai v1.0
+
+  `loai_khoan_thu`                    Danh mục loại khoản thu
+
+  `bang_don_gia`                      Lịch sử/hiệu lực đơn giá
+
+  `ky_thu`                            Kỳ thu
+
+  `thong_bao_dich_vu`                 Thông báo/chi tiết dịch vụ theo căn
+                                      hộ và kỳ
+
+  `khoan_phai_thu`                    Khoản phải thu theo căn hộ/kỳ/loại
+
+  `giao_dich_thanh_toan`              Giao dịch thanh toán
+
+  `dong_gop_tu_nguyen`                Ghi nhận đóng góp tự nguyện
+  -----------------------------------------------------------------------
+
+### 6.1. Điểm cần xử lý trước khi dùng SQL
+
+File hiện tại **không phải MySQL script có thể chạy trực tiếp**: -
+`SERIAL` và lệnh `\c` là cú pháp theo hướng PostgreSQL/psql, không phải
+cách viết MySQL tương ứng. - Các chú thích `//` không phải cú pháp
+comment SQL chuẩn. - Cần kiểm tra lại kiểu ID, auto increment,
+constraint, index, tên bảng/cột và quan hệ. - Cần thống nhất schema với
+Entity/JPA và Data Dictionary.
+
+### 6.2. Các vấn đề thiết kế cần thảo luận
+
+1.  `can_ho.chu_ho_id` tham chiếu `cu_dan`, trong khi `cu_dan.can_ho_id`
+    tham chiếu `can_ho`. SQL đang xử lý khóa ngoại vòng bằng
+    `ALTER TABLE`, nhưng mô hình chủ hộ/thành viên và thứ tự tạo dữ liệu
+    cần được thiết kế rõ.
+2.  `cu_dan.can_ho_id` thể hiện một cư dân gắn trực tiếp với một căn hộ.
+    Cần xác nhận có cần bảng liên kết lịch sử cư dân--căn hộ để hỗ trợ
+    chuyển đến/chuyển đi và thay đổi quan hệ hộ gia đình hay không.
+3.  Cần quyết định cách biểu diễn đóng góp tự nguyện: dùng bảng riêng
+    `dong_gop_tu_nguyen`, hay mô hình hóa bằng loại khoản thu + đợt
+    thu + giao dịch. Tránh lưu trùng cùng một nghiệp vụ ở hai cấu trúc.
+4.  Cần bảo đảm mỗi khoản phải thu lưu được số tiền/đơn giá/diện tích
+    tại thời điểm lập để thay đổi giá sau này không làm sai dữ liệu lịch
+    sử.
+5.  Cần thống nhất trạng thái khoản phải thu và trạng thái giao dịch; hỗ
+    trợ nhiều lần thanh toán.
+6.  Cần thiết kế lịch sử điều chỉnh/hủy giao dịch để bảo toàn audit.
+7.  Cần xem xét bảng `thong_bao_dich_vu` có thực sự thuộc v1.0 hay là
+    phần mở rộng.
+8.  Bảng `phuong_tien` thuộc định hướng v2.0; không triển khai nghiệp vụ
+    phương tiện trong v1.0.
+
+Không tự động coi danh sách trên là schema cuối cùng. ERD và Data
+Dictionary phải được hai Developer duyệt trước khi tạo migration.
+
+------------------------------------------------------------------------
+
+## 7. Phân công Backend cho hai Developer
+
+Phân công gốc lấy từ ba ảnh người dùng cung cấp. Phần dưới đây giữ ranh
+giới chính, đồng thời bổ sung các UC bị thiếu trong danh sách ảnh để đảm
+bảo bao phủ 31 Use Case.
+
+### 7.1. Developer 1 --- Backend Core
+
+**Vai trò:** Xây dựng nền tảng Backend và quản lý tài khoản/căn hộ/cư
+dân/nhân khẩu.
+
+Công việc theo phân công gốc: - Cấu trúc Spring Boot. - Kết nối MySQL. -
+Entity và Repository cho nhóm dữ liệu Core. - Đăng nhập, đăng ký. - JWT
+và phân quyền. - Quản lý User. - Quản lý Resident. - Quản lý
+Apartment. - Quản lý quan hệ hộ gia đình -- cư dân. - Kiểm thử API thuộc
+module.
+
+Bổ sung để bao phủ đặc tả 31 UC: - UC14 --- Quản lý biến động nhân
+khẩu. - UC15 --- Quản lý tạm trú, tạm vắng. - UC27/UC28 --- Phần tra cứu
+liên quan đến căn hộ/cư dân/nhân khẩu thuộc domain Core.
+
+**Module sở hữu:** - `auth` - `user` / `admin-profile` - `apartment` -
+`resident` - `residentrecord` - `residenceregistration` - `security` -
+cấu hình và thành phần dùng chung ban đầu.
+
+**Không làm:** - Không tạo tài khoản đăng nhập cho Resident trong
+v1.0. - Không tự tạo Entity Apartment/Resident thứ hai trong module của
+Dev 2.
+
+### 7.2. Developer 2 --- Backend Business
+
+**Vai trò:** Xây dựng các nghiệp vụ khoản thu, lập khoản phải thu, thanh
+toán, đóng góp và thống kê.
+
+Công việc theo phân công gốc: - Entity và Repository cho khoản thu. -
+CRUD Fee. - Tạo khoản thu. - Liên kết khoản thu với căn hộ. - Quản lý
+đợt thu. - Ghi nhận thanh toán. - Quản lý khoản đóng góp. - Thống kê và
+truy vấn. - Kiểm thử API thuộc module.
+
+Bổ sung để bao phủ đặc tả 31 UC: - UC21 --- Lập danh sách phí phải
+đóng. - UC23 --- Xem chi tiết khoản thanh toán. - UC24 --- Quản lý phiếu
+thu. - UC25 --- Tra cứu lịch sử thu phí. - UC26 --- Điều chỉnh trạng
+thái thanh toán. - Phần nghiệp vụ thu phí của UC27/UC29/UC30/UC31.
+
+**Module sở hữu:** - `fee` - `collection` / `fee-period` /
+`receivable` - `payment` - `receipt` - `contribution` - `statistics` -
+truy vấn nghiệp vụ.
+
+**Nguyên tắc:** Dev 2 sử dụng dữ liệu căn hộ/cư dân từ module Core qua
+interface/service đã thống nhất; không tạo bản sao Entity Apartment hoặc
+Resident.
+
+### 7.3. Hai Developer cùng chịu trách nhiệm
+
+Theo ảnh phân công: - Thống nhất database schema. - Thống nhất API
+Contract với Frontend. - Tích hợp code qua Git. - Kiểm thử luồng nghiệp
+vụ đầu cuối. - Viết API documentation. - Hoàn thiện README và hướng dẫn
+triển khai.
+
+Phân công chi tiết bổ sung: - Dev 1 điều phối skeleton, convention,
+security và cấu hình nền. - Dev 2 phối hợp review cấu trúc, tích hợp
+module nghiệp vụ. - Mỗi Dev viết unit test cho module mình. - Cả hai
+cùng thực hiện integration test.
+
+------------------------------------------------------------------------
+
+## 8. Flowcode Backend --- cấu trúc file mục tiêu
+
+File `BlueMoon_Backend_Flowcode.xlsx` đã được tạo với 4 sheet: 1.
+`Flowcode Backend` --- danh sách đường dẫn, file, layer, owner, tác dụng
+và phụ thuộc. 2. `Phân công Dev` --- ranh giới trách nhiệm. 3.
+`Mapping Use Case` --- ánh xạ UC sang module/file. 4. `Quy ước & lưu ý`
+--- quy tắc thiết kế.
+
+Bảng Flowcode có khoảng 147 đầu mục file/thư mục đề xuất. Đây là **kế
+hoạch cấu trúc**, không phải xác nhận các file đã được tạo.
+
+Cấu trúc package mục tiêu:
+
+``` text
+backend/
+└── demo/
+    ├── build.gradle
+    ├── settings.gradle
+    └── src/
+        ├── main/
+        │   ├── java/com/bluemoon/
+        │   │   ├── BlueMoonApplication.java
+        │   │   ├── config/
+        │   │   ├── security/
+        │   │   ├── common/
+        │   │   ├── auth/
+        │   │   ├── user/
+        │   │   ├── apartment/
+        │   │   ├── resident/
+        │   │   ├── residentrecord/
+        │   │   ├── residenceregistration/
+        │   │   ├── fee/
+        │   │   ├── collection/
+        │   │   ├── payment/
+        │   │   ├── receipt/
+        │   │   ├── contribution/
+        │   │   ├── statistics/
+        │   │   └── search/
+        │   └── resources/
+        │       ├── application.yml
+        │       ├── application-dev.yml
+        │       ├── application-test.yml
+        │       └── db/migration/
+        └── test/
+            └── java/com/bluemoon/
+```
+
+Mỗi module nghiệp vụ nên tuân theo cấu trúc: - `controller/`: nhận HTTP
+request và trả response. - `service/`: xử lý nghiệp vụ. - `repository/`:
+truy cập dữ liệu. - `entity/`: ánh xạ bảng database. - `dto/request/`:
+dữ liệu đầu vào. - `dto/response/`: dữ liệu đầu ra. - `mapper/`: chuyển
+Entity ↔ DTO. - `specification/` hoặc query riêng: tìm kiếm động khi
+cần.
+
+### 8.1. Các file nền tảng dự kiến
+
+  ------------------------------------------------------------------------------------------
+  File                                       Tác dụng                Owner
+  ------------------------------------------ ----------------------- -----------------------
+  `BlueMoonApplication.java`                 Entry point Spring Boot Dev 1
+
+  `config/SecurityConfig.java`               Cấu hình bảo vệ         Dev 1
+                                             endpoint                
+
+  `config/CorsConfig.java`                   Cấu hình CORS cho React Dev 1
+
+  `config/OpenApiConfig.java`                Cấu hình                Dev 1
+                                             Swagger/OpenAPI         
+
+  `security/JwtService.java`                 Sinh và xác thực JWT    Dev 1
+
+  `security/JwtAuthenticationFilter.java`    Đọc Bearer token, thiết Dev 1
+                                             lập Authentication      
+
+  `security/CustomUserDetailsService.java`   Tải tài khoản Admin để  Dev 1
+                                             xác thực                
+
+  `common/ApiResponse.java`                  Format response chung   Cả hai, Dev 1 tạo mẫu
+
+  `common/PageResponse.java`                 Format phân trang       Cả hai, Dev 1 tạo mẫu
+
+  `common/GlobalExceptionHandler.java`       Xử lý lỗi tập trung     Dev 1
+
+  `common/BusinessException.java`            Lỗi nghiệp vụ thống     Cả hai
+                                             nhất                    
+
+  `resources/application.yml`                Cấu hình môi trường và  Dev 1
+                                             datasource              
+
+  `resources/db/migration/*`                 Version hóa thay đổi    Theo module, cả hai
+                                             schema                  review
+  ------------------------------------------------------------------------------------------
+
+Chi tiết từng file nằm trong Excel Flowcode.
+
+------------------------------------------------------------------------
+
+## 9. Các API dự kiến ở mức nhóm chức năng
+
+API Contract hoàn chỉnh chưa được chốt. Các endpoint dưới đây chỉ là gợi
+ý nhóm API để định hướng thiết kế, không phải endpoint đã code hoặc đã
+được Frontend duyệt.
+
+  -----------------------------------------------------------------------------
+  Domain                  Nhóm endpoint dự kiến         Owner
+  ----------------------- ----------------------------- -----------------------
+  Auth                    `/api/auth/register`,         Dev 1
+                          `/api/auth/login`,            
+                          `/api/auth/me`,               
+                          `/api/auth/change-password`   
+
+  Admin profile           `/api/admin/profile`          Dev 1
+
+  Apartment               `/api/apartments` và          Dev 1
+                          `/api/apartments/{id}`        
+
+  Resident                `/api/residents` và           Dev 1
+                          `/api/residents/{id}`         
+
+  Resident changes        `/api/resident-changes`       Dev 1
+
+  Residence records       `/api/residence-records`      Dev 1
+
+  Fee types               `/api/fee-types`              Dev 2
+
+  Fee periods             `/api/fee-periods`            Dev 2
+
+  Receivables             `/api/receivables` và API     Dev 2
+                          preview/confirm lập danh sách 
+
+  Payments                `/api/payments` và            Dev 2
+                          `/api/payments/{id}`          
+
+  Receipts                `/api/receipts`               Dev 2
+
+  Contributions           `/api/contributions`          Dev 2
+
+  Statistics              `/api/statistics/overview`,   Dev 2
+                          `/fees`, `/contributions`     
+
+  Search                  Endpoint tìm kiếm theo từng   Cả hai
+                          domain hoặc endpoint tổng hợp 
+                          nếu Frontend cần              
+  -----------------------------------------------------------------------------
+
+Trước khi code Controller, Backend phải thống nhất với Frontend: - HTTP
+method và URL. - Path/query parameters. - Request DTO. - Response DTO. -
+HTTP status code. - Format lỗi. - Phân trang, lọc và sắp xếp. - Cách gửi
+JWT.
+
+------------------------------------------------------------------------
+
+## 10. Các quyết định thiết kế còn phải chốt
+
+Đây là các điểm **chưa được xem là đã hoàn thành**. Không tự suy diễn
+khi code.
+
+### 10.1. Tài khoản và bảo mật
+
+-   Cơ chế cấp Admin: đăng ký tự phục vụ có kiểm soát, Admin đầu tiên
+    seed từ môi trường hay cách khác?
+-   Quyết định một Admin hay nhiều Admin phải được phản ánh nhất quán
+    trong UC01, database và Security.
+-   Chính sách khóa/kích hoạt tài khoản.
+-   JWT access token hết hạn bao lâu? Có refresh token hay không?
+-   Đổi mật khẩu có buộc đăng xuất token cũ không?
+
+### 10.2. Căn hộ và cư dân
+
+-   Một cư dân có thể gắn với nhiều căn hộ theo thời gian hay chỉ một
+    căn hộ hiện tại?
+-   Chủ hộ được biểu diễn bằng `can_ho.chu_ho_id`, quan hệ trong bảng
+    liên kết hay cách khác?
+-   Có cần bảng liên kết `apartment_residents` để lưu quan hệ, vai trò
+    trong hộ và thời gian cư trú không?
+-   Cách xử lý chuyển đến/chuyển đi và lưu lịch sử.
+-   Quy tắc xóa mềm cư dân/căn hộ.
+-   Trường dữ liệu cư dân bắt buộc và chính sách bảo vệ CCCD.
+
+### 10.3. Khoản thu và kỳ thu
+
+-   Phân biệt `FeeType` (định nghĩa loại khoản thu), `FeePeriod`
+    (kỳ/đợt), `Receivable` (khoản phải thu theo căn hộ) và `Payment`
+    (giao dịch thực nhận).
+-   Kỳ thu bắt buộc hàng tháng và đợt đóng góp tự nguyện có dùng chung
+    một bảng hay tách khái niệm?
+-   Cách chọn căn hộ đủ điều kiện đóng phí.
+-   Căn hộ trống có phải đóng phí không? Đề bài hiện chưa đủ thông tin
+    để kết luận.
+-   Khi diện tích hoặc đơn giá đổi, dữ liệu khoản phải thu cũ phải được
+    bảo toàn.
+-   Có cần lưu snapshot diện tích, đơn giá và công thức tính ở từng
+    Receivable không?
+-   Chống tạo trùng khoản phải thu cùng căn hộ/kỳ/loại khoản thu.
+
+### 10.4. Thanh toán và phiếu thu
+
+-   Có cho phép thanh toán vượt số còn thiếu không? Mặc định nên từ chối
+    nếu chưa có nghiệp vụ rõ.
+-   Có cho phép một giao dịch thanh toán nhiều khoản phải thu không? Đặc
+    tả hiện mô tả chọn một khoản phí; chưa chốt thanh toán gộp.
+-   Các phương thức thanh toán được hỗ trợ trong v1.0: tài liệu nêu tiền
+    mặt và chuyển khoản.
+-   Quy tắc hủy/đính chính giao dịch.
+-   Phiếu thu là dữ liệu suy ra từ Payment hay bảng riêng có số phiếu
+    độc lập?
+-   Mã phiếu thu phải duy nhất.
+-   Payment insert và cập nhật Receivable phải chạy trong cùng database
+    transaction.
+
+### 10.5. Đóng góp tự nguyện
+
+-   Dùng bảng `Contribution` riêng hay biểu diễn qua FeeType +
+    FeePeriod + Payment?
+-   Mức đóng góp là mức đề xuất, không phải khoản nợ bắt buộc.
+-   Báo cáo chỉ tổng hợp số tiền thực nhận và số hộ tham gia.
+
+### 10.6. Tra cứu và thống kê
+
+-   Bộ lọc, khoảng thời gian, cách phân trang.
+-   Thống kê tính theo ngày ghi nhận thanh toán hay kỳ thu?
+-   Quy tắc tính tỷ lệ thu khi tổng phải thu bằng 0.
+-   Phân biệt thống kê phí bắt buộc và thống kê đóng góp tự nguyện.
+
+------------------------------------------------------------------------
+
+## 11. Kế hoạch triển khai Backend
+
+### Giai đoạn 1 --- Chốt thiết kế chung
+
+**Cả hai Developer** 1. Rà soát 31 UC và phạm vi v1.0. 2. Chốt ERD. 3.
+Tạo Data Dictionary. 4. Chốt Class Diagram nếu cần cho tài liệu thiết
+kế. 5. Chốt các trạng thái và quy tắc nghiệp vụ. 6. Chốt API Contract
+với Frontend. 7. Chuyển SQL nháp thành schema MySQL hợp lệ.
+
+**Điều kiện hoàn tất:** Hai Developer đồng ý cùng một schema, quy tắc
+nghiệp vụ và API contract cơ bản.
+
+### Giai đoạn 2 --- Dựng nền tảng
+
+**Dev 1 phụ trách chính** - Chuẩn hóa Gradle và package. - Cấu hình
+MySQL. - Chọn công cụ migration (ví dụ Flyway) và tạo migration đầu
+tiên. - Cấu hình Spring Web, JPA, Security, Validation, JWT, OpenAPI. -
+Tạo ApiResponse, PageResponse, GlobalExceptionHandler. - Chạy thử kết
+nối database và một API mẫu.
+
+**Dev 2** - Review convention. - Chuẩn bị Entity/Repository thuộc domain
+khoản thu dựa trên schema đã duyệt. - Không tự thay đổi cấu trúc bảng
+chung.
+
+### Giai đoạn 3 --- Phát triển module song song
+
+**Dev 1** - Auth/Admin. - Admin profile. - Apartment. - Resident. -
+Apartment--Resident relationship. - Resident changes. - Temporary
+residence/absence.
+
+**Dev 2** - FeeType và FeePrice. - FeePeriod. - Receivable và lập danh
+sách phải thu. - Payment và điều chỉnh. - Receipt. - Contribution. -
+Statistics.
+
+### Giai đoạn 4 --- Tích hợp nghiệp vụ
+
+Luồng tích hợp trọng tâm:
+
+``` text
+Admin đăng nhập
+      |
+      v
+Quản lý căn hộ và cư dân
+      |
+      v
+Tạo loại khoản thu / đơn giá
+      |
+      v
+Tạo kỳ hoặc đợt thu
+      |
+      v
+Lập danh sách khoản phải thu theo căn hộ
+      |
+      v
+Ghi nhận thanh toán (có thể nhiều lần)
+      |
+      v
+Cập nhật số đã thu / còn lại / trạng thái
+      |
+      v
+Tạo và tra cứu phiếu thu
+      |
+      v
+Thống kê và báo cáo
+```
+
+### Giai đoạn 5 --- Kiểm thử và bàn giao
+
+-   Unit test từng Service.
+-   Integration test repository/database.
+-   API test theo từng UC.
+-   Test bảo mật 401/403.
+-   Test dữ liệu không hợp lệ và không tìm thấy.
+-   Test thanh toán một phần, đủ, vượt mức và rollback.
+-   Test chống lập trùng khoản phải thu.
+-   Test thống kê và đóng góp tự nguyện.
+-   Hoàn thiện Swagger, README và hướng dẫn triển khai.
+
+------------------------------------------------------------------------
+
+## 12. Kế hoạch kiểm thử
+
+Tài liệu môn học Chương 9 hướng dẫn kiểm thử hộp trắng và hộp đen, có ví
+dụ cho đăng nhập, tạo khoản thu và thu phí. Nhóm nên áp dụng các nguyên
+tắc đó vào API thực tế.
+
+### 12.1. Dev 1 kiểm thử
+
+-   Đăng ký Admin: hợp lệ, thiếu trường, username/email trùng, xác nhận
+    mật khẩu sai.
+-   Đăng nhập: đúng thông tin, sai username, sai password, tài khoản bị
+    khóa.
+-   JWT: token thiếu, sai chữ ký, hết hạn.
+-   Apartment: mã căn trùng, diện tích không hợp lệ, xóa căn hộ đang có
+    dữ liệu.
+-   Resident: dữ liệu trùng, căn hộ không tồn tại, liên kết hộ gia đình.
+-   Resident change: loại biến động hợp lệ, ngày không hợp lệ, cư
+    dân/căn hộ không tồn tại.
+-   Tạm trú/tạm vắng: ngày kết thúc trước ngày bắt đầu, hồ sơ chồng lấn
+    nếu quy tắc cấm.
+
+### 12.2. Dev 2 kiểm thử
+
+-   FeeType: mã trùng, đơn giá âm, thay đổi giá.
+-   FeePeriod: ngày bắt đầu/kết thúc, kỳ trùng.
+-   Receivable: tính theo diện tích, đơn giá đúng kỳ, chống tạo trùng.
+-   Payment: số tiền âm/0, thanh toán một phần, đủ, vượt số dư.
+-   Transaction: nếu một bước cập nhật thất bại thì rollback.
+-   Adjustment: bắt buộc lý do và lưu lịch sử.
+-   Contribution: số tiền thực đóng khác mức đề xuất, không tạo nợ bắt
+    buộc.
+-   Statistics: số liệu đúng theo thời gian, loại khoản thu và kỳ thu.
+
+### 12.3. Integration test chung
+
+Tối thiểu kiểm thử một luồng đầu cuối:
+
+1.  Tạo căn hộ.
+2.  Tạo cư dân và liên kết căn hộ.
+3.  Tạo loại khoản thu và đơn giá.
+4.  Tạo kỳ thu.
+5.  Lập khoản phải thu.
+6.  Ghi nhận một phần thanh toán.
+7.  Ghi nhận phần thanh toán còn lại.
+8.  Kiểm tra trạng thái hoàn tất.
+9.  Tra cứu phiếu thu/lịch sử.
+10. Kiểm tra số liệu thống kê.
+
+------------------------------------------------------------------------
+
+## 13. Git và phối hợp nhóm
+
+Ảnh phân công yêu cầu tích hợp code qua Git, nhưng workflow cụ thể chưa
+được chốt trong tài liệu gốc. Một phương án đề xuất:
+
+``` text
+main
+  └── develop
+        ├── feature/backend-core
+        └── feature/backend-business
+```
+
+Quy ước đề xuất: - `main`: phiên bản ổn định. - `develop`: nhánh tích
+hợp. - `feature/backend-core`: công việc Dev 1. -
+`feature/backend-business`: công việc Dev 2. - Tạo nhánh nhỏ hơn theo
+module nếu cần. - Pull/rebase từ `develop` thường xuyên. - Không tự sửa
+schema chung mà không trao đổi. - Mỗi Pull Request cần build và test
+thành công. - Không commit mật khẩu database, JWT secret hoặc thông tin
+nhạy cảm.
+
+Đây là quy ước đề xuất, nhóm cần thống nhất trước khi áp dụng.
+
+------------------------------------------------------------------------
+
+## 14. Trạng thái tổng thể tại 09/12/2026
+
+### 14.1. Đã có / đã hoàn thành ở mức tài liệu
+
+-   [x] Đã có đề bài BlueMoon.
+-   [x] Đã xác định stack: Java Spring Boot, ReactJS, MySQL.
+-   [x] Đã xác định phạm vi v1.0 và phân biệt với v2.0.
+-   [x] Đã có tài liệu tham khảo môn học.
+-   [x] Đã có đặc tả Actor.
+-   [x] Đã có danh sách 31 Use Case và luồng chi tiết.
+-   [x] Đã có 4 Activity Diagram và 4 Sequence Diagram.
+-   [x] Đã có SQL schema nháp.
+-   [x] Đã có phân công ban đầu cho hai Backend Developer.
+-   [x] Đã tạo bảng Backend Flowcode đề xuất với 4 sheet.
+-   [x] Đã lập kế hoạch phân chia module và mapping UC ở mức đề xuất.
+
+### 14.2. Đã có trong source code snapshot
+
+-   [x] Gradle project.
+-   [x] Gradle Wrapper.
+-   [x] Spring Boot application entry point.
+-   [x] `application.properties` cơ bản.
+-   [x] Test khởi tạo mặc định.
+
+Đây chỉ là skeleton, chưa phải module nghiệp vụ hoàn chỉnh.
+
+### 14.3. Đang ở trạng thái cần hoàn thiện thiết kế
+
+-   [ ] ERD tổng thể.
+-   [ ] Data Dictionary.
+-   [ ] Class Diagram chi tiết (nếu cần trong hồ sơ thiết kế).
+-   [ ] Chuyển đổi và chuẩn hóa SQL sang MySQL.
+-   [ ] Chốt quan hệ căn hộ--cư dân--chủ hộ.
+-   [ ] Chốt mô hình FeeType/FeePeriod/Receivable/Payment/Contribution.
+-   [ ] Chốt quy tắc đơn giá và snapshot khoản phải thu.
+-   [ ] Chốt trạng thái thanh toán và điều chỉnh giao dịch.
+-   [ ] Chốt cơ chế tài khoản Admin.
+-   [ ] Chốt API Contract với Frontend.
+-   [ ] Chốt convention và Git workflow.
+
+### 14.4. Chưa được xác nhận đã triển khai
+
+-   [ ] Kết nối MySQL thực tế.
+-   [ ] Migration database chạy thành công.
+-   [ ] Entity và Repository thực tế.
+-   [ ] Auth, password hashing, JWT, Security.
+-   [ ] CRUD Apartment và Resident.
+-   [ ] Biến động nhân khẩu, tạm trú/tạm vắng.
+-   [ ] CRUD khoản thu và kỳ thu.
+-   [ ] Lập danh sách khoản phải thu.
+-   [ ] Thanh toán và phiếu thu.
+-   [ ] Đóng góp tự nguyện.
+-   [ ] Tra cứu và thống kê.
+-   [ ] Swagger/API documentation.
+-   [ ] Unit test nghiệp vụ.
+-   [ ] Integration test đầu cuối.
+-   [ ] README hướng dẫn build/run/deploy hoàn chỉnh.
+
+**Không được đánh dấu các mục trên là hoàn thành chỉ vì chúng đã xuất
+hiện trong Flowcode hoặc tài liệu kế hoạch.**
+
+------------------------------------------------------------------------
+
+## 15. Việc cần làm tiếp theo --- thứ tự ưu tiên
+
+### Ưu tiên 1 --- Hai Developer cùng thực hiện
+
+1.  Mở source mới nhất và xác nhận trạng thái hiện tại.
+2.  Chốt cơ chế tài khoản Admin.
+3.  Chốt ERD và Data Dictionary.
+4.  Chuyển SQL nháp sang MySQL.
+5.  Chốt các quy tắc nghiệp vụ còn mở.
+6.  Chốt API Contract với Frontend.
+
+### Ưu tiên 2 --- Dev 1
+
+1.  Chuẩn hóa project Spring Boot/Gradle.
+2.  Cấu hình MySQL và migration.
+3.  Tạo common response, exception, validation.
+4.  Triển khai Auth/Security theo cơ chế Admin đã chốt.
+5.  Triển khai Apartment và Resident.
+
+### Ưu tiên 3 --- Dev 2
+
+1.  Tạo Entity/Repository FeeType, FeePrice, FeePeriod theo schema đã
+    chốt.
+2.  Triển khai Receivable và tính phí.
+3.  Triển khai Payment/transaction.
+4.  Triển khai Receipt và Contribution.
+5.  Triển khai Statistics.
+
+### Ưu tiên 4 --- Cả hai
+
+1.  Tích hợp module.
+2.  Kiểm thử theo UC.
+3.  Sửa lỗi và rà soát bảo mật.
+4.  Hoàn thiện Swagger, README và hướng dẫn chạy.
+
+------------------------------------------------------------------------
+
+## 16. Nguyên tắc làm việc cho AI tiếp nhận sau này
+
+AI tiếp tục dự án cần tuân thủ:
+
+1.  **Đọc README này trước**, sau đó kiểm tra source code hiện tại và
+    các tài liệu gốc có sẵn.
+2.  Không khẳng định file/feature tồn tại nếu chưa kiểm tra repository.
+3.  Không coi Flowcode Excel là code đã triển khai.
+4.  Không đưa tính năng v2.0 vào v1.0 nếu người dùng chưa yêu cầu.
+5.  Không tự ý thay đổi schema hoặc quy tắc thanh toán; phải giải thích
+    tác động và xin xác nhận khi quyết định ảnh hưởng dữ liệu/kiến trúc.
+6.  Giữ đúng phân công: Dev 1 sở hữu Core; Dev 2 sở hữu Business; hai
+    bên cùng chịu trách nhiệm schema/API/integration/testing.
+7.  Frontend do thành viên khác phụ trách. Backend cần cung cấp API
+    Contract rõ ràng, không tự triển khai thay Frontend.
+8.  Khi code, làm theo từng module nhỏ: Entity/Repository → Service →
+    Controller/DTO → test → cập nhật tài liệu.
+9.  Không commit secret hoặc dữ liệu cá nhân thật.
+10. Cập nhật README này sau mỗi mốc quan trọng: file mới, module hoàn
+    thành, migration, API, test, quyết định nghiệp vụ hoặc thay đổi phân
+    công.
+
+### Câu lệnh khởi đầu gợi ý cho AI mới
+
+> Bạn đang tiếp quản dự án BlueMoon v1.0. Hãy đọc toàn bộ README này,
+> kiểm tra source code thực tế trước khi kết luận trạng thái. Dự án dùng
+> Java Spring Boot + MySQL cho Backend và ReactJS cho Frontend. Phạm vi
+> hiện tại chỉ là v1.0. Có hai Backend Developer: Dev 1 phụ trách Core
+> (Auth/Admin, Apartment, Resident, nhân khẩu); Dev 2 phụ trách Business
+> (Fee, FeePeriod, Receivable, Payment, Receipt, Contribution,
+> Statistics). Hãy phân biệt tài liệu đã có với code đã triển khai,
+> không tự ý mở rộng v2.0 hoặc thay đổi schema/nghiệp vụ khi chưa thống
+> nhất. Bắt đầu bằng việc xác định các mục chưa hoàn thành trong mục 14
+> và đề xuất bước tiếp theo có thể kiểm chứng.
+
+------------------------------------------------------------------------
+
+**End of handover README --- BlueMoon v1.0**
+
+
+---
+
+## 17. Nhật ký tiến độ triển khai Backend – cập nhật 09/12/2026
+
+> Phần này được **bổ sung** sau nội dung bàn giao ban đầu. Các ghi nhận
+> lịch sử ở những mục phía trên được giữ nguyên, không xóa hoặc viết lại.
+
+### 17.1. Môi trường phát triển đã kiểm tra
+
+- [x] Đã cài đặt JDK 17: Eclipse Temurin `17.0.21.1`.
+- [x] Trong phiên PowerShell dùng để build, `JAVA_HOME` trỏ tới:
+  `C:\Program Files\Eclipse Adoptium\jdk-17.0.21.10002-hotspot`.
+- [x] `java -version` xác nhận Java `17.0.21.1`.
+- [x] Đã khắc phục lỗi Gradle Wrapper không truy cập được JAR khi project
+  nằm trong đường dẫn có ký tự tiếng Việt. Sau khi mở project từ đường dẫn
+  hiện tại không dấu:
+  `D:\01. Tai lieu Game\KTPM_project\BlueMoon\backend\demo`,
+  lệnh Wrapper đã chạy thành công.
+- [x] `gradlew.bat --version` xác nhận Gradle `9.9.3`, Launcher JVM
+  `17.0.21.1` và Daemon JVM là JDK 17.
+
+**Lưu ý:** Đường dẫn làm việc hiện tại có tên thư mục `Tai lieu Game`
+(không dấu). Khi tiếp tục, cần kiểm tra lại `pwd` và `JAVA_HOME` nếu mở
+một cửa sổ PowerShell mới; biến môi trường đã thiết lập trong PowerShell
+có thể chỉ có hiệu lực trong phiên đó.
+
+### 17.2. Tiến độ hai đầu mục Flowcode đang thực hiện
+
+| STT Flowcode | File/đầu mục | Trạng thái cập nhật | Bằng chứng |
+|---|---|---|---|
+| 1 | `backend/demo/build.gradle` | Đã kiểm tra cấu hình và biên dịch Java thành công; chưa xác nhận toàn bộ `build` thành công | `.\gradlew.bat compileJava` trả về `BUILD SUCCESSFUL`. `.\gradlew.bat clean build` thất bại tại task `:test`. |
+| 3 | `gradlew`, `gradlew.bat`, `gradle/wrapper/*` | Đã kiểm tra Wrapper hoạt động | `.\gradlew.bat --version` trả về Gradle `9.9.3`, chạy bằng JDK 17. |
+
+Không đánh dấu mục 1 là hoàn tất toàn bộ chỉ dựa trên kết quả `compileJava`.
+Việc compile thành công xác nhận mã Java biên dịch được với cấu hình hiện tại,
+nhưng lệnh `clean build` vẫn chưa thành công do test khởi tạo Spring Context
+thất bại.
+
+### 17.3. Kết quả kiểm thử build và lỗi đang tồn tại
+
+Các lệnh đã chạy:
+
+```powershell
+.\gradlew.bat --version
+.\gradlew.bat clean build
+.\gradlew.bat compileJava
+```
+
+Kết quả:
+
+- `gradlew.bat --version`: thành công.
+- `gradlew.bat compileJava`: `BUILD SUCCESSFUL`.
+- `gradlew.bat clean build`: `BUILD FAILED` sau khi chạy task `:test`.
+- Test thất bại: `DemoApplicationTests > contextLoads()`.
+- Chuỗi nguyên nhân trong log dẫn tới:
+  `DataSourceProperties$DataSourceBeanCreationException` khi Spring Boot
+  tạo `DataSource`.
+
+**Nhận định có giới hạn:** Lỗi xảy ra trong lúc Spring khởi tạo DataSource
+khi chạy test. Có thể liên quan đến cấu hình datasource hoặc database chưa
+sẵn sàng, nhưng log hiện có chưa đủ để kết luận chính xác nguyên nhân gốc
+(ví dụ thiếu URL, sai thông tin kết nối hay MySQL chưa chạy). Không tự ý
+đánh dấu đây là lỗi do `build.gradle`, cũng không tự ý bỏ qua test hoặc
+thay đổi cấu hình database chỉ để làm build xanh.
+
+### 17.4. Trạng thái cập nhật của mục 14
+
+Bổ sung vào trạng thái source/build:
+
+- [x] Đã xác nhận Gradle Wrapper chạy được bằng JDK 17.
+- [x] Đã xác nhận Gradle đọc cấu hình và chạy được task biên dịch Java.
+- [ ] Chưa xác nhận `clean build` thành công.
+- [ ] Chưa xác minh test `contextLoads()` chạy thành công.
+- [ ] Chưa xác minh kết nối MySQL thực tế.
+
+### 17.5. Phạm vi công việc tiếp theo và điểm dừng
+
+Người dùng yêu cầu chỉ thực hiện hai đầu mục đang làm là mục 1 và mục 3
+trong danh sách Flowcode, sau đó **tạm dừng và nhắc trước khi chuyển sang
+đầu mục khác**.
+
+Vì vậy:
+
+1. Mục 3 (Gradle Wrapper) đã được xác nhận hoạt động.
+2. Mục 1 (`build.gradle`) đã đạt kiểm tra biên dịch nhưng còn vấn đề khi
+   chạy test khởi tạo Spring Context; chưa được xác nhận hoàn tất toàn bộ.
+3. Chưa bắt đầu mục 2 (`settings.gradle`), mục 4 (`application.yml`) hoặc
+   mục 5 (`application-dev.yml`).
+4. Khi tiếp tục, cần trao đổi với người dùng về việc có muốn xử lý tiếp
+   lỗi `DataSource`/test để hoàn tất kiểm tra build hay không. Không tự
+   chuyển sang các mục 2, 4, 5 nếu chưa được người dùng đồng ý.
+5. Không thay đổi hoặc xóa các file/dữ liệu khác ngoài phạm vi được người
+   dùng cho phép.
+
+---
