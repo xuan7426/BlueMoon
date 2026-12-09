@@ -1201,3 +1201,210 @@ Vì vậy:
    dùng cho phép.
 
 ---
+
+
+## 18. Nhật ký tiến độ triển khai Backend – cập nhật tiếp ngày 09/12/2026
+
+> Phần này ghi nhận các công việc tiếp tục sau mục 17. Các ghi nhận
+> trước đó được giữ lại như lịch sử tại thời điểm tương ứng. Nếu có khác
+> biệt, trạng thái mới nhất trong mục 18 được dùng để tiếp tục công việc.
+
+### 18.1. Quyết định cập nhật hệ quản trị cơ sở dữ liệu
+
+- [x] Người dùng quyết định sử dụng **PostgreSQL** thay cho MySQL trong
+  môi trường Backend hiện tại.
+- [x] PostgreSQL 17.12 đã được cài đặt trên Windows.
+- [x] Windows Service `postgresql-x64-17` được xác nhận đang chạy.
+- [x] Đã đăng nhập PostgreSQL bằng tài khoản `postgres`.
+- [x] Đã tạo database `bluemoon` và xác nhận có thể kết nối tới database.
+- [x] `psql` hoạt động khi gọi bằng đường dẫn đầy đủ:
+  `C:\Program Files\PostgreSQL\17\bin\psql.exe`.
+- [ ] Chưa cấu hình `psql` vào PATH; hiện không bắt buộc vì có thể gọi
+  bằng đường dẫn đầy đủ.
+
+**Lưu ý cập nhật tài liệu:** Các phần trước của README và Flowcode ban
+đầu ghi MySQL vì đó là công nghệ trong đề bài/tài liệu ban đầu. Quyết
+định triển khai hiện tại đã chuyển sang PostgreSQL. Các chỗ ghi MySQL
+trong nội dung lịch sử không tự động phản ánh cấu hình mới nhất.
+
+### 18.2. Cập nhật `build.gradle` – Flowcode mục 1
+
+Đường dẫn: `backend/demo/build.gradle`
+
+Các cấu hình/dependency hiện có:
+
+- [x] Java plugin và Java toolchain 17.
+- [x] Spring Boot Gradle Plugin phiên bản `4.2.0`.
+- [x] Spring Dependency Management phiên bản `1.1.7`.
+- [x] Maven Central.
+- [x] Spring WebMVC.
+- [x] Spring Data JPA.
+- [x] PostgreSQL Driver: `org.postgresql:postgresql`.
+- [x] Spring Security.
+- [x] Spring Boot Validation.
+- [x] JWT với JJWT `0.13.0` (`jjwt-api`, `jjwt-impl`,
+  `jjwt-jackson`).
+- [x] Springdoc OpenAPI WebMVC UI đã được cập nhật lên `3.2.1`.
+- [x] Spring Boot Test, Spring Security Test và JUnit Platform Launcher.
+- [ ] `group` hiện vẫn là `com.example`; có thể chuẩn hóa về
+  `com.bluemoon` khi thống nhất package Java. Chưa đổi trong lần cập nhật
+  này.
+
+Các lệnh đã chạy sau khi cập nhật dependency:
+
+```powershell
+.\gradlew.bat --refresh-dependencies
+.\gradlew.bat dependencies --configuration runtimeClasspath
+.\gradlew.bat compileJava
+```
+
+**Kết quả:** Cả ba lệnh đều trả về `BUILD SUCCESSFUL`. Runtime classpath
+đã nhận diện PostgreSQL Driver; lần kiểm tra trước ghi nhận phiên bản
+`42.7.14`.
+
+**Trạng thái:** Cấu hình dependency và biên dịch Java của mục 1 đã được
+xác minh thành công. Tuy nhiên, chưa có bằng chứng rằng toàn bộ
+`clean build` và automated tests đều thành công; không đánh đồng
+`compileJava` với việc tất cả test đã PASS.
+
+### 18.3. Cập nhật `settings.gradle` – Flowcode mục 2
+
+Đường dẫn: `backend/demo/settings.gradle`
+
+Nội dung tên project hiện tại:
+
+```gradle
+rootProject.name = 'bluemoon-backend'
+```
+
+- [x] Đã cập nhật tên Gradle project thành `bluemoon-backend`.
+- [x] Đã chạy `.\gradlew.bat projects`.
+- [x] Gradle hiển thị `Root project 'bluemoon-backend'` và
+  `BUILD SUCCESSFUL`.
+
+**Trạng thái:** Hoàn thành.
+
+### 18.4. Gradle Wrapper – Flowcode mục 3
+
+- [x] Gradle Wrapper đã được xác nhận hoạt động bằng JDK 17.
+- [x] Gradle version đã được kiểm tra trước đó là `9.9.3`.
+- [x] Các lệnh build/kiểm tra tiếp tục được thực hiện qua
+  `.\gradlew.bat`.
+
+**Trạng thái:** Hoàn thành; không cần chỉnh sửa Wrapper trong lần cập
+nhật này.
+
+### 18.5. Cấu hình `application.yml` – Flowcode mục 4
+
+Đường dẫn: `backend/demo/src/main/resources/application.yml`
+
+Đã tạo cấu hình YAML với các nội dung chính:
+
+- [x] Tên ứng dụng: `bluemoon-backend`.
+- [x] Active profile mặc định lấy từ `SPRING_PROFILES_ACTIVE`, mặc định
+  là `dev`.
+- [x] PostgreSQL datasource:
+  `jdbc:postgresql://localhost:5432/bluemoon`.
+- [x] Username lấy từ `DB_USERNAME`, mặc định là `postgres`.
+- [x] Password lấy từ biến môi trường `DB_PASSWORD`; không ghi mật khẩu
+  thật trực tiếp trong file.
+- [x] Driver class: `org.postgresql.Driver`.
+- [x] JPA `ddl-auto: none`.
+- [x] `open-in-view: false`.
+- [x] SQL logging có thể bật/tắt qua biến môi trường.
+- [x] Server port mặc định `8080`.
+- [x] Đã xóa file cấu hình cũ `application.properties` chứa
+  `spring.application.name=demo`.
+
+**Trạng thái:** Đã tạo và sử dụng trong lần chạy Spring Boot thành công.
+
+### 18.6. Cấu hình `application-dev.yml` – Flowcode mục 5
+
+Đường dẫn: `backend/demo/src/main/resources/application-dev.yml`
+
+Cấu hình hiện tại:
+
+```yaml
+spring:
+  jpa:
+    show-sql: true
+
+logging:
+  level:
+    org.hibernate.SQL: DEBUG
+    org.hibernate.orm.jdbc.bind: TRACE
+```
+
+- [x] Đã tạo cấu hình riêng cho môi trường phát triển local.
+- [x] Bật hiển thị SQL khi chạy profile `dev`.
+- [x] Bật log câu SQL và bind parameters ở mức DEBUG/TRACE.
+
+**Trạng thái:** Hoàn thành cấu hình.
+
+### 18.7. Kiểm tra khởi động Spring Boot và PostgreSQL
+
+- [x] Đã xác nhận PostgreSQL service đang chạy và database `bluemoon`
+  tồn tại.
+- [x] Đã thiết lập biến môi trường `DB_PASSWORD` trong cửa sổ
+  PowerShell dùng để chạy ứng dụng; mật khẩu không được ghi vào README.
+- [x] Đã chạy `.\gradlew.bat bootRun`.
+- [x] Log hiển thị Tomcat khởi động trên cổng `8080`.
+- [x] Log hiển thị `Started DemoApplication` và thời gian khởi động
+  khoảng 5,6 giây.
+- [ ] Chưa ghi nhận riêng dòng log `HikariPool-1 - Start completed`
+  trong bằng chứng được lưu tại README này.
+- [ ] Chưa thực hiện truy vấn dữ liệu qua một API hoặc repository của
+  ứng dụng; hiện chưa có API nghiệp vụ được triển khai.
+
+**Kết luận có giới hạn:** Spring Boot đã khởi động thành công với cấu
+hình hiện tại. Database PostgreSQL `bluemoon` đã được tạo và kết nối
+trực tiếp bằng `psql`. Cần kiểm tra log pool hoặc thực hiện truy vấn
+qua ứng dụng nếu muốn lưu bằng chứng riêng về kết nối datasource từ
+Spring Boot.
+
+### 18.8. Bảng trạng thái Flowcode 1–5 mới nhất
+
+| STT | File/đầu mục | Trạng thái mới nhất | Bằng chứng |
+|---|---|---|---|
+| 1 | `backend/demo/build.gradle` | Đã cấu hình dependency PostgreSQL, Spring Security, Validation, JWT, OpenAPI; kiểm tra dependency và `compileJava` thành công | `--refresh-dependencies`, `dependencies --configuration runtimeClasspath`, `compileJava` đều `BUILD SUCCESSFUL` |
+| 2 | `backend/demo/settings.gradle` | Hoàn thành | `gradlew projects` hiển thị `bluemoon-backend` |
+| 3 | Gradle Wrapper | Hoàn thành | Wrapper chạy bằng JDK 17; Gradle `9.9.3` |
+| 4 | `application.yml` | Hoàn thành cấu hình | Đã cấu hình PostgreSQL datasource, JPA, profile, port và logging |
+| 5 | `application-dev.yml` | Hoàn thành cấu hình | Đã cấu hình SQL logging cho môi trường dev |
+
+**Phạm vi đã làm:** Đã xử lý các đầu mục Flowcode 1, 2, 3, 4 và 5.
+Không tự động chuyển sang mục 6 nếu chưa có sự đồng ý của người dùng.
+
+### 18.9. Git và commit
+
+Người dùng chuẩn bị commit các thay đổi cấu hình Backend lên GitHub.
+Commit message tiếng Việt được đề xuất:
+
+```text
+Xây dựng cấu hình Backend Spring Boot và PostgreSQL
+```
+
+Nội dung mô tả commit:
+
+- Cập nhật cấu hình Gradle và tên dự án.
+- Thay thế MySQL bằng PostgreSQL.
+- Cấu hình kết nối cơ sở dữ liệu và JPA.
+- Thiết lập cấu hình môi trường phát triển.
+- Bổ sung Spring Security, JWT và Validation.
+- Cập nhật thư viện Swagger / OpenAPI.
+- Kiểm tra dependency và biên dịch mã nguồn thành công.
+
+**Lưu ý:** README này chỉ ghi nhận commit message được đề xuất; chưa xác nhận
+người dùng đã thực hiện commit hoặc push thành công. Trước khi commit cần
+kiểm tra `git status` và bảo đảm không đưa mật khẩu, `.env` hoặc secret
+lên GitHub.
+
+### 18.10. Điểm tiếp tục công việc
+
+1. Giữ nguyên phạm vi đã hoàn thành đến Flowcode mục 5.
+2. Nếu cần, xác minh riêng log Hikari/datasource và xử lý test
+   `contextLoads()` để có bằng chứng `clean build` đầy đủ.
+3. Chưa bắt đầu Flowcode mục 6 cho đến khi người dùng cho phép.
+4. Khi tiếp tục, kiểm tra source code mới nhất trong repository trước
+   khi chỉnh sửa.
+5. Không ghi mật khẩu PostgreSQL hoặc secret thật vào README/Git.

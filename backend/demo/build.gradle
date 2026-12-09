@@ -4,7 +4,7 @@ plugins {
 	id 'io.spring.dependency-management' version '1.1.7'
 }
 
-group = 'com.example'
+group = 'com.bluemoon'
 version = '0.0.1-SNAPSHOT'
 
 java {
@@ -24,8 +24,8 @@ dependencies {
 	// Spring Data JPA
 	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 
-	// MySQL
-	runtimeOnly 'com.mysql:mysql-connector-j'
+	// PostgreSQL
+	runtimeOnly 'org.postgresql:postgresql'
 
 	//Spring Security
 	implementation 'org.springframework.boot:spring-boot-starter-security'
@@ -39,7 +39,7 @@ dependencies {
     runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.13.0'
 
 	// Swagger / OpenAPI
-	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.1'
+	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1'
 
 	// Testing
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
