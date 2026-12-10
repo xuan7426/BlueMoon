@@ -1,99 +1,58 @@
-
 package com.bluemoon.security;
-
-import io.jsonwebtoken.JwtException;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-
+import java.io.IOException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
-import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import java.io.IOException;
-
-@Component
+/*
+Đọc "Authorization: Bearer ...". Token hợp lệ thì thiết lập Authentication;
+không hợp lệ thì để request chưa xác thực và AuthenticationEntryPoint trả 401.
+Không đăng ký bằng @Component để tránh Spring Boot tự thêm filter lần hai ngoài security chain.
+*/
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+    private static final String BEARER = "Bearer ";
 
     private final JwtService jwtService;
     private final CustomUserDetailsService userDetailsService;
 
-    public JwtAuthenticationFilter(
-            JwtService jwtService,
-            CustomUserDetailsService userDetailsService
-    ) {
+    public JwtAuthenticationFilter(JwtService jwtService, CustomUserDetailsService userDetailsService) {
         this.jwtService = jwtService;
         this.userDetailsService = userDetailsService;
     }
 
     @Override
-    protected void doFilterInternal(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            FilterChain filterChain
-    ) throws ServletException, IOException {
-
-        final String authorizationHeader =
-                request.getHeader("Authorization");
-
-        // Không có Bearer token: tiếp tục filter chain.
-        if (authorizationHeader == null
-                || !authorizationHeader.startsWith("Bearer ")) {
-
-            filterChain.doFilter(request, response);
-            return;
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+        if (header != null && header.startsWith(BEARER)
+                && SecurityContextHolder.getContext().getAuthentication() == null) {
+            String token = header.substring(BEARER.length()).trim();
+            jwtService.extractUsername(token).ifPresent(username -> authenticate(username, request));
         }
+        chain.doFilter(request, response);
+    }
 
-        final String jwt = authorizationHeader.substring(7);
-
+    private void authenticate(String username, HttpServletRequest request) {
         try {
-            String username = jwtService.extractUsername(jwt);
-
-            // Chỉ xác thực nếu request chưa có Authentication.
-            if (username != null
-                    && SecurityContextHolder.getContext()
-                    .getAuthentication() == null) {
-
-                UserDetails userDetails =
-                        userDetailsService.loadUserByUsername(username);
-
-                if (jwtService.isTokenValid(jwt, userDetails)) {
-
-                    UsernamePasswordAuthenticationToken authentication =
-                            new UsernamePasswordAuthenticationToken(
-                                    userDetails,
-                                    null,
-                                    userDetails.getAuthorities()
-                            );
-
-                    authentication.setDetails(
-                            new WebAuthenticationDetailsSource()
-                                    .buildDetails(request)
-                    );
-
-                    SecurityContextHolder.getContext()
-                            .setAuthentication(authentication);
-                }
+            UserDetails user = userDetailsService.loadUserByUsername(username);
+            if (user.isEnabled() && user.isAccountNonLocked()) {
+                UsernamePasswordAuthenticationToken auth =
+                        UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities());
+                auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                SecurityContextHolder.getContext().setAuthentication(auth);
             }
-
-            filterChain.doFilter(request, response);
-
-        } catch (JwtException
-                 | IllegalArgumentException
-                 | UsernameNotFoundException exception) {
-
-            SecurityContextHolder.clearContext();
-
-            response.sendError(
-                    HttpServletResponse.SC_UNAUTHORIZED,
-                    "Invalid or expired JWT token"
-            );
+        } catch (UsernameNotFoundException ignored) {
+            // tài khoản đã bị xóa: coi như chưa xác thực
         }
     }
 }

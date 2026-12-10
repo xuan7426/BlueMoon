@@ -1,48 +1,33 @@
-
 package com.bluemoon.security;
 
-import org.springframework.security.access.AccessDeniedException;
+import com.bluemoon.auth.entity.AdminRole;
+import com.bluemoon.common.BusinessException;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Component;
 
-public final class CurrentUser {
+// Lấy Admin đang đăng nhập; các module nghiệp vụ dùng để ghi nhận người thao tác.
+@Component
+public class CurrentUser {
 
-    private CurrentUser() {
-        // Utility class - không cho phép khởi tạo object.
-    }
-
-    // Lấy AdminPrincipal hiện tại.
-    public static CustomUserDetailsService.AdminPrincipal get() {
-
-        Authentication authentication =
-                SecurityContextHolder.getContext().getAuthentication();
-
-        if (authentication == null
-                || !authentication.isAuthenticated()
-                || !(authentication.getPrincipal()
-                instanceof CustomUserDetailsService.AdminPrincipal admin)) {
-
-            throw new AccessDeniedException(
-                    "Không tìm thấy Admin đang đăng nhập"
-            );
+    public AdminPrincipal principal() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !(auth.getPrincipal() instanceof AdminPrincipal principal)) {
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "Chưa đăng nhập");
         }
-
-        return admin;
+        return principal;
     }
 
-    public static Long getAdminId() {
-        return get().getId();
+    public Long adminId() {
+        return principal().getAdminId();
     }
 
-    public static String getUsername() {
-        return get().getUsername();
+    public String username() {
+        return principal().getUsername();
     }
 
-    public static String getFullName() {
-        return get().getFullName();
-    }
-
-    public static String getRole() {
-        return get().getRole();
+    public AdminRole role() {
+        return principal().getRole();
     }
 }
