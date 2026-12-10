@@ -1765,3 +1765,134 @@ Không tạo: `AdminProfileMapper` (gộp vào `AdminUserMapper`), `IdResponse`
 - [ ] `JWT_SECRET` (≥ 32 ký tự) là bắt buộc; thiếu thì ứng dụng không khởi động.
   `contextLoads()` vẫn cần PostgreSQL + `JWT_SECRET`.
 - [ ] `application-dev.yml` đang chứa mật khẩu rõ của tài khoản thử nghiệm: chỉ dùng dev, không dùng cho production.
+
+
+---
+
+## 22. Nhật ký kiểm thử thực tế Backend Dev 1 – cập nhật 11/12/2026
+
+> Phần này ghi nhận các thao tác người dùng đã thực hiện trực tiếp trên môi trường
+> local thông qua Gradle, PostgreSQL và Swagger UI. Các mục lịch sử phía trên
+> được giữ nguyên. Kết quả dưới đây chỉ xác nhận những trường hợp đã chạy; không
+> suy rộng thành việc toàn bộ module hoặc toàn bộ nhánh nghiệp vụ đã được kiểm thử.
+
+### 22.1. Môi trường và khởi động ứng dụng
+
+- [x] PostgreSQL Windows Service `postgresql-x64-17` được xác nhận ở trạng thái `Running`.
+- [x] Kết nối PostgreSQL 17.12 thành công bằng `psql` với database `bluemoon`, user `postgres`.
+- [x] Xác nhận bằng SQL:
+  `SELECT current_database(), current_user, version();`
+  kết quả trả về database `bluemoon`, user `postgres`, PostgreSQL 17.12.
+- [x] Phát hiện các biến môi trường chưa được thiết lập trong một phiên PowerShell mới:
+  `DB_URL`, `DB_USERNAME`, `SPRING_PROFILES_ACTIVE`, `DB_PASSWORD`, `JWT_SECRET`.
+- [x] Sau khi thiết lập biến môi trường cho phiên PowerShell chạy ứng dụng:
+  - `DB_URL=jdbc:postgresql://localhost:5432/bluemoon`
+  - `DB_USERNAME=postgres`
+  - `SPRING_PROFILES_ACTIVE=dev`
+  - `DB_PASSWORD` được nhập trong phiên PowerShell
+  - `JWT_SECRET` có độ dài 61 ký tự
+- [x] Lệnh Gradle được chạy lại sau khi cấu hình môi trường trả về `BUILD SUCCESSFUL`.
+- [x] Ứng dụng khởi động và Swagger UI truy cập được tại local; Swagger gửi request tới
+  `http://localhost:8080`.
+
+**Lưu ý:** Các biến môi trường được thiết lập trong PowerShell chỉ tồn tại trong phiên
+đó (trừ khi người dùng cấu hình ở cấp User/System). Khi mở terminal mới hoặc khởi động
+lại ứng dụng, cần kiểm tra và thiết lập lại. Không ghi giá trị thật của `DB_PASSWORD`,
+`JWT_SECRET` hoặc JWT access token vào README/Git.
+
+### 22.2. Kiểm thử Auth và JWT qua Swagger
+
+| STT | API/thao tác | Kết quả quan sát | Trạng thái |
+|---|---|---|---|
+| 1 | `POST /api/auth/login` với tài khoản dev `root_moon01` | `200 OK`, `success=true`, thông báo đăng nhập thành công; role `ADMIN_ROOT`, status `ACTIVE`; server cấp access token loại `Bearer`, thời hạn 3600 giây | Đạt |
+| 2 | Swagger Authorize bằng access token | Swagger chấp nhận token | Đạt |
+| 3 | `GET /api/auth/me` sau Authorize | `200 OK` | Đạt |
+
+**Kết luận giới hạn:** Đã xác nhận luồng đăng nhập hợp lệ, cấp JWT và sử dụng JWT để gọi
+một endpoint được bảo vệ. Chưa kiểm thử các trường hợp đăng nhập sai, tài khoản bị khóa,
+token thiếu/sai chữ ký/hết hạn hoặc kiểm tra đầy đủ ma trận quyền `ADMIN_ROOT`/`ADMIN`.
+
+### 22.3. Kiểm thử API Apartment qua Swagger
+
+Đã thực hiện trên dữ liệu thử nghiệm local. Không dùng dữ liệu cư dân thật.
+
+| STT | API/thao tác | Dữ liệu/kết quả quan sát | Trạng thái |
+|---|---|---|---|
+| 1 | `GET /api/apartments` | Trả `200 OK` | Đạt |
+| 2 | `POST /api/apartments` | Tạo căn hộ `A-0501`, số căn `0501`, tầng 5, diện tích ban đầu `72.50`, loại `2PN`, trạng thái `ACTIVE`; trả `201 Created` | Đạt |
+| 3 | Gửi lại `POST` với cùng mã `A-0501` | Trả `409 Conflict`, không tạo bản ghi trùng | Đạt |
+| 4 | `GET /api/apartments` sau khi tạo | Căn hộ `A-0501` xuất hiện trong danh sách | Đạt |
+| 5 | `GET /api/apartments/{id}` | Trả `200 OK` với ID của căn hộ vừa tạo | Đạt |
+| 6 | `PUT /api/apartments/{id}` | Cập nhật diện tích từ `72.50` thành `75.00`; trả `200 OK` | Đạt |
+| 7 | `GET /api/apartments/{id}` sau cập nhật | Xác nhận diện tích đã đổi thành `75.00` | Đạt |
+| 8 | Tạo căn hộ thử nghiệm `A-0502` | Tạo thành công với `201 Created` | Đạt |
+| 9 | `DELETE /api/apartments/{id}` của `A-0502` | Trả kết quả thành công; theo logic Service, căn hộ không có liên kết/lịch sử được xóa vật lý | Đạt |
+| 10 | `GET /api/apartments/{id}` sau khi xóa `A-0502` | Trả `404 Not Found` | Đạt |
+
+### 22.4. Đối chiếu logic xóa căn hộ trong `ApartmentService`
+
+Người dùng đã kiểm tra và cung cấp đoạn triển khai `delete(Long id)`. Logic hiện tại có ba nhánh:
+
+1. **Còn cư dân đang cư trú:** kiểm tra
+   `linkRepository.existsByApartment_IdAndEndDateIsNull(id)`.
+   Nếu còn liên kết chưa có `endDate`, từ chối xóa bằng `BusinessException.conflict`
+   (dự kiến HTTP `409`).
+2. **Đã từng có liên kết cư dân hoặc biến động nhân khẩu:** kiểm tra
+   `linkRepository.existsByApartment_Id(id)` hoặc
+   `residentChangeRepository.existsByApartment_Id(id)`.
+   Nếu có lịch sử, không xóa vật lý mà chuyển trạng thái căn hộ sang `INACTIVE`.
+   Nếu căn hộ đã `INACTIVE`, trả thông báo căn hộ đã ngừng sử dụng.
+3. **Không có dữ liệu liên quan:** gọi `apartmentRepository.delete(apartment)` và
+   `flush()` để xóa vật lý. Khóa ngoại `RESTRICT` từ bảng khác (nếu có) có thể chặn
+   thao tác; GlobalExceptionHandler được ghi chú là trả `409`.
+
+**Phạm vi đã kiểm chứng:** Chỉ nhánh xóa vật lý của căn hộ `A-0502` đã được chạy qua
+Swagger và xác minh bằng `GET` trả `404`.
+
+**Chưa kiểm chứng thực tế:**
+- [ ] Xóa căn hộ còn cư dân đang cư trú phải bị từ chối (`409`).
+- [ ] Xóa căn hộ đã có lịch sử cư trú/biến động phải chuyển `INACTIVE`, không xóa bản ghi.
+- [ ] Xóa căn hộ bị bảng nghiệp vụ khác tham chiếu bằng khóa ngoại `RESTRICT` phải trả `409`.
+- [ ] Kiểm tra trực tiếp các bản ghi bằng SQL sau từng nhánh xóa.
+
+Căn hộ `A-0501` được giữ lại làm dữ liệu thử nghiệm; căn hộ `A-0502` đã được dùng cho
+kiểm thử xóa vật lý.
+
+### 22.5. Tổng hợp mức độ kiểm thử hiện tại
+
+| Nhóm | Nội dung | Trạng thái |
+|---|---|---|
+| Build/compile | `clean compileJava` | `BUILD SUCCESSFUL` |
+| Gradle test/build | Sau khi thiết lập biến môi trường PostgreSQL/JWT, lệnh Gradle được chạy lại và trả `BUILD SUCCESSFUL` | Đạt theo kết quả người dùng cung cấp; cần lưu tên lệnh cụ thể nếu lập báo cáo test chính thức |
+| Auth | Đăng nhập hợp lệ và cấp JWT | Đã kiểm thử |
+| JWT | Authorize Swagger và gọi `GET /api/auth/me` | Đã kiểm thử |
+| Apartment | Create, list, detail, update, duplicate-code conflict | Đã kiểm thử |
+| Apartment Delete | Nhánh xóa vật lý và xác minh `404` sau xóa | Đã kiểm thử |
+| Apartment Delete | Nhánh còn cư dân, nhánh có lịch sử, FK restrict | Chưa kiểm thử |
+| Resident | CRUD và liên kết căn hộ/chủ hộ | Chưa kiểm thử |
+| ResidentRecord | Biến động nhân khẩu | Chưa kiểm thử |
+| ResidenceRegistration | Tạm trú/tạm vắng | Chưa kiểm thử |
+| Security | Sai mật khẩu, token không hợp lệ/hết hạn, 401/403 và phân quyền từng role | Chưa kiểm thử đầy đủ |
+| Database | Kiểm tra trực tiếp dữ liệu bằng SQL cho toàn bộ luồng CRUD | Chưa kiểm thử đầy đủ |
+
+### 22.6. Việc cần làm tiếp theo
+
+Người dùng quyết định **tạm dừng kiểm thử API nghiệp vụ** sau khi hoàn thành các bước
+cơ bản của Apartment; chưa tiếp tục module Resident ở thời điểm cập nhật này.
+
+Khi quay lại kiểm thử, thứ tự đề xuất:
+
+1. Hoàn thiện các nhánh DELETE Apartment chưa được kiểm chứng: còn cư dân → 409;
+   có lịch sử → chuyển `INACTIVE`; FK restrict → 409.
+2. Kiểm thử Resident: tạo, danh sách, chi tiết, cập nhật, gán căn hộ và thiết lập chủ hộ.
+3. Kiểm thử ResidentRecord và ResidenceRegistration.
+4. Kiểm thử các trường hợp bảo mật 401/403 và phân quyền `ADMIN_ROOT`/`ADMIN`.
+5. Bổ sung unit/integration test tự động; các kết quả gọi Swagger hiện tại là kiểm thử API
+   thủ công, không thay thế test tự động.
+6. Cập nhật README bằng kết quả thực tế sau mỗi nhóm kiểm thử tiếp theo.
+
+**Kết luận tại ngày 11/12/2026:** Môi trường local đã kết nối được PostgreSQL, ứng dụng
+đã khởi động và Swagger hoạt động. Đăng nhập/JWT cơ bản đã được kiểm chứng. Các API
+Apartment Create/Read/Update và nhánh Delete vật lý đã được kiểm thử thủ công thành
+công. Chưa được kết luận toàn bộ Dev 1, toàn bộ CRUD hoặc toàn bộ 3 nhánh xóa căn hộ
+đã hoàn tất.
