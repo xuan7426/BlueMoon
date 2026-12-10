@@ -1,161 +1,87 @@
-
 package com.bluemoon.common;
 
 import jakarta.validation.ConstraintViolationException;
-
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.http.converter.HttpMessageNotReadableException;
-
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
-import jakarta.servlet.http.HttpServletRequest;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
-
+/**
+ * Bắt lỗi tập trung và chuyển thành ApiResponse thống nhất.
+ * Kế thừa ResponseEntityExceptionHandler để các lỗi của Spring MVC (405, 415, JSON sai...)
+ * giữ đúng HTTP status thay vì bị gộp thành 500.
+ */
 @RestControllerAdvice
-public class GlobalExceptionHandler {
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
-    // 404 - Không tìm thấy tài nguyên.
-    @ExceptionHandler(NotFoundException.class)
-    public ResponseEntity<ValidationErrorResponse> handleNotFound(
-            NotFoundException exception,
-            HttpServletRequest request
-    ) {
-        return buildResponse(
-                HttpStatus.NOT_FOUND,
-                exception.getMessage(),
-                Map.of(),
-                request
-        );
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<ApiResponse<Void>> handleBusiness(BusinessException ex) {
+        return ResponseEntity.status(ex.getStatus()).body(ApiResponse.error(ex.getMessage()));
     }
 
-    // 400 - Lỗi validation từ @Valid.
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ValidationErrorResponse> handleValidation(
-            MethodArgumentNotValidException exception,
-            HttpServletRequest request
-    ) {
-        Map<String, String> errors = new LinkedHashMap<>();
-
-        exception.getBindingResult().getFieldErrors()
-                .forEach(error ->
-                        errors.putIfAbsent(
-                                error.getField(),
-                                error.getDefaultMessage()
-                        )
-                );
-
-        return buildResponse(
-                HttpStatus.BAD_REQUEST,
-                "Dữ liệu đầu vào không hợp lệ",
-                errors,
-                request
-        );
-    }
-
-    // 400 - Lỗi validation từ các constraint.
     @ExceptionHandler(ConstraintViolationException.class)
-    public ResponseEntity<ValidationErrorResponse> handleConstraintViolation(
-            ConstraintViolationException exception,
-            HttpServletRequest request
-    ) {
-        Map<String, String> errors = new LinkedHashMap<>();
-
-        exception.getConstraintViolations()
-                .forEach(violation ->
-                        errors.put(
-                                violation.getPropertyPath().toString(),
-                                violation.getMessage()
-                        )
-                );
-
-        return buildResponse(
-                HttpStatus.BAD_REQUEST,
-                "Dữ liệu không đáp ứng yêu cầu",
-                errors,
-                request
-        );
+    public ResponseEntity<ApiResponse<Void>> handleConstraintViolation(ConstraintViolationException ex) {
+        List<ValidationErrorResponse> errors = ex.getConstraintViolations().stream()
+                .map(v -> new ValidationErrorResponse(v.getPropertyPath().toString(), v.getMessage()))
+                .toList();
+        return ResponseEntity.badRequest().body(ApiResponse.error("Dữ liệu không hợp lệ", errors));
     }
 
-    // 400 - JSON gửi lên không hợp lệ.
-    @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<ValidationErrorResponse> handleInvalidJson(
-            HttpMessageNotReadableException exception,
-            HttpServletRequest request
-    ) {
-        return buildResponse(
-                HttpStatus.BAD_REQUEST,
-                "Request body không hợp lệ hoặc không đúng định dạng",
-                Map.of(),
-                request
-        );
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiResponse<Void>> handleDataIntegrity(DataIntegrityViolationException ex) {
+        // Không trả chi tiết SQL/constraint cho client.
+        log.warn("Vi phạm ràng buộc dữ liệu: {}", ex.getClass().getSimpleName());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.error(
+                "Dữ liệu bị trùng hoặc đang được sử dụng ở nơi khác. "
+                        + "Nếu đang xóa, hãy chuyển sang trạng thái ngừng sử dụng."));
     }
 
-    // 403 - Không có quyền truy cập.
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ValidationErrorResponse> handleAccessDenied(
-            AccessDeniedException exception,
-            HttpServletRequest request
-    ) {
-        return buildResponse(
-                HttpStatus.FORBIDDEN,
-                "Bạn không có quyền thực hiện thao tác này",
-                Map.of(),
-                request
-        );
+    public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(ApiResponse.error("Bạn không có quyền thực hiện thao tác này"));
     }
 
-    // 401 - Chưa xác thực.
     @ExceptionHandler(AuthenticationException.class)
-    public ResponseEntity<ValidationErrorResponse> handleAuthentication(
-            AuthenticationException exception,
-            HttpServletRequest request
-    ) {
-        return buildResponse(
-                HttpStatus.UNAUTHORIZED,
-                "Yêu cầu xác thực thất bại",
-                Map.of(),
-                request
-        );
+    public ResponseEntity<ApiResponse<Void>> handleAuthentication(AuthenticationException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(ApiResponse.error("Chưa đăng nhập hoặc phiên đăng nhập không hợp lệ"));
     }
 
-    // 500 - Lỗi không xác định.
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ValidationErrorResponse> handleGeneralException(
-            Exception exception,
-            HttpServletRequest request
-    ) {
-        // Không trả stack trace hoặc thông tin nội bộ cho Frontend.
-        return buildResponse(
-                HttpStatus.INTERNAL_SERVER_ERROR,
-                "Đã xảy ra lỗi hệ thống",
-                Map.of(),
-                request
-        );
+    public ResponseEntity<ApiResponse<Void>> handleUnexpected(Exception ex) {
+        log.error("Lỗi không mong đợi", ex);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(ApiResponse.error("Đã xảy ra lỗi hệ thống"));
     }
 
-    // Hàm dùng chung để tạo response.
-    private ResponseEntity<ValidationErrorResponse> buildResponse(
-            HttpStatus status,
-            String message,
-            Map<String, String> errors,
-            HttpServletRequest request
-    ) {
-        ValidationErrorResponse response =
-                new ValidationErrorResponse(
-                        status.value(),
-                        status.getReasonPhrase(),
-                        message,
-                        errors,
-                        request.getRequestURI()
-                );
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(
+            MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        List<ValidationErrorResponse> errors = ex.getBindingResult().getFieldErrors().stream()
+                .map(f -> new ValidationErrorResponse(f.getField(), f.getDefaultMessage()))
+                .toList();
+        return ResponseEntity.badRequest().body(ApiResponse.error("Dữ liệu không hợp lệ", errors));
+    }
 
-        return ResponseEntity.status(status).body(response);
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(
+            Exception ex, Object body, HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
+        HttpStatus resolved = HttpStatus.resolve(statusCode.value());
+        String message = resolved != null ? resolved.getReasonPhrase() : "Yêu cầu không hợp lệ";
+        return ResponseEntity.status(statusCode).headers(headers).body(ApiResponse.error(message));
     }
 }

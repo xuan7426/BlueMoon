@@ -1,94 +1,61 @@
-
 package com.bluemoon.security;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
-
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Date;
+import java.util.Optional;
+import javax.crypto.SecretKey;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
-import javax.crypto.SecretKey;
-import java.util.Date;
-
+/*
+Sinh và kiểm tra JWT (HMAC). Secret lấy từ biến môi trường JWT_SECRET,
+bắt buộc dài tối thiểu 32 byte; ứng dụng không khởi động nếu thiếu.
+*/
 @Service
 public class JwtService {
 
-    private final SecretKey signingKey;
-    private final long expirationMs;
+    private final SecretKey key;
+    private final long expirationMinutes;
 
     public JwtService(
-            @Value("${app.jwt.secret}") String secret,
-            @Value("${app.jwt.expiration-ms:86400000}") long expirationMs
-    ) {
-        byte[] keyBytes = Decoders.BASE64.decode(secret);
-
-        // HS256 yêu cầu key tối thiểu 256 bit (32 bytes).
-        this.signingKey = Keys.hmacShaKeyFor(keyBytes);
-        this.expirationMs = expirationMs;
-    }
-
-    // Tạo token từ thông tin UserDetails.
-    public String generateToken(UserDetails userDetails) {
-        String role = userDetails.getAuthorities()
-                .stream()
-                .findFirst()
-                .map(GrantedAuthority::getAuthority)
-                .orElse("ROLE_ADMIN");
-
-        if (role.startsWith("ROLE_")) {
-            role = role.substring(5);
+            @Value("${app.jwt.secret:}") String secret,
+            @Value("${app.jwt.expiration-minutes:60}") long expirationMinutes) {
+        if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < 32) {
+            throw new IllegalStateException(
+                    "Chưa cấu hình JWT_SECRET hoặc quá ngắn: cần biến môi trường JWT_SECRET dài tối thiểu 32 ký tự.");
         }
-
-        return generateToken(userDetails.getUsername(), role);
+        this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+        this.expirationMinutes = expirationMinutes;
     }
 
-    // Tạo token từ username và role.
-    public String generateToken(String username, String role) {
-        Date now = new Date();
-        Date expiration = new Date(now.getTime() + expirationMs);
-
+    public String generateToken(AdminPrincipal principal) {
+        Instant now = Instant.now();
         return Jwts.builder()
-                .subject(username)
-                .claim("role", role)
-                .issuedAt(now)
-                .expiration(expiration)
-                .signWith(signingKey)
+                .subject(principal.getUsername())
+                .claim("role", principal.getRole().name())
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plus(expirationMinutes, ChronoUnit.MINUTES)))
+                .signWith(key)
                 .compact();
     }
 
-    // Đọc toàn bộ claims.
-    public Claims extractAllClaims(String token) {
-        return Jwts.parser()
-                .verifyWith(signingKey)
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
+    /** Trả về username nếu token hợp lệ (đúng chữ ký, chưa hết hạn); ngược lại rỗng. */
+    public Optional<String> extractUsername(String token) {
+        try {
+            Claims claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
+            return Optional.ofNullable(claims.getSubject());
+        } catch (JwtException | IllegalArgumentException ex) {
+            return Optional.empty();
+        }
     }
 
-    // Lấy username.
-    public String extractUsername(String token) {
-        return extractAllClaims(token).getSubject();
-    }
-
-    // Lấy role.
-    public String extractRole(String token) {
-        return extractAllClaims(token).get("role", String.class);
-    }
-
-    // Lấy thời điểm hết hạn.
-    public Date extractExpiration(String token) {
-        return extractAllClaims(token).getExpiration();
-    }
-
-    // Kiểm tra token có đúng username và còn hạn không.
-    public boolean isTokenValid(String token, UserDetails userDetails) {
-        String username = extractUsername(token);
-
-        return username.equals(userDetails.getUsername())
-                && extractExpiration(token).after(new Date());
+    public long getExpirationSeconds() {
+        return expirationMinutes * 60;
     }
 }

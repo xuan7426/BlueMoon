@@ -136,11 +136,11 @@ Tài liệu đặc tả Use Case xác định ba đối tượng:
     chế cấp quyền đăng ký. Tài liệu đặc tả đề xuất chỉ người thuộc Ban
     quản trị được phép đăng ký; tài khoản đầu tiên có thể được khởi
     tạo/cấp bởi người triển khai.
--   **Quyết định dự án cần giữ khi triển khai:** nhóm từng chốt mô hình
-    chỉ có một tài khoản Admin chính. Cần đối chiếu lại quyết định này
-    với UC01 và thống nhất cách tạo/cấp tài khoản trước khi triển khai
-    đăng ký công khai. Không tự mở chức năng tạo nhiều Admin nếu chưa có
-    quyết định thay đổi.
+-   **Quyết định dự án hiện tại:** chỉ tồn tại một tài khoản `ADMIN_ROOT`;
+    tài khoản này có quyền tạo/quản lý nhiều tài khoản `ADMIN`. Các tài khoản
+    `ADMIN` thực hiện nghiệp vụ thông thường theo phân quyền hệ thống.
+    Không tạo nhiều `ADMIN_ROOT` và không xây dựng phân cấp role phức tạp hơn
+    khi chưa có yêu cầu.
 
 ### 2.2. Phân biệt phí bắt buộc và đóng góp tự nguyện
 
@@ -966,7 +966,7 @@ nhạy cảm.
 
 ------------------------------------------------------------------------
 
-## 14. Trạng thái tổng thể tại 09/12/2026
+## 14. Trạng thái tổng thể tại 10/12/2026
 
 ### 14.1. Đã có / đã hoàn thành ở mức tài liệu
 
@@ -1482,10 +1482,12 @@ Bảng quản lý migration: `flyway_schema_history`.
 Receipt và Contribution. Không đánh dấu các module này hoàn thành chỉ
 vì đã có kế hoạch trong Flowcode.
 
-### 19.4. Những phần Java nghiệp vụ chưa triển khai
+### 19.4. Trạng thái Java nghiệp vụ tại snapshot trước mục 20
 
-Tại lần kiểm tra source gần nhất ngày 10/12/2026, cây thư mục
-`src/main/java` chỉ có `com/example/demo/DemoApplication.java`.
+Tại snapshot được ghi nhận ở thời điểm lập mục này (trước các cập nhật tại
+mục 20 và 21), cây thư mục `src/main/java` chỉ có
+`com/example/demo/DemoApplication.java`. Đây là mốc lịch sử, không phải
+mô tả source mới nhất sau các cập nhật phía dưới.
 
 - [ ] Chuẩn hóa package gốc (đang là `com.example.demo`; Flowcode đề
   xuất `com.bluemoon`). Chưa đổi package.
@@ -1508,7 +1510,7 @@ log. Đây là cấu hình mặc định/dev, **không phải** cơ chế đăng
 hoàn chỉnh của BlueMoon. Chưa tạo tài khoản Admin thật và chưa xác minh
 JWT authentication.
 
-### 19.5. Đối chiếu thứ tự công việc Flowcode
+### 19.5. Đối chiếu thứ tự công việc Flowcode tại snapshot lịch sử
 
 **Dev 1 – Core**
 
@@ -1535,7 +1537,7 @@ JWT authentication.
 - [ ] Tích hợp module, kiểm thử theo Use Case và rà soát bảo mật.
 - [ ] Hoàn thiện Swagger, README và hướng dẫn triển khai.
 
-### 19.6. Việc tiếp theo – đề xuất theo Flowcode
+### 19.6. Việc tiếp theo tại snapshot lịch sử – đề xuất theo Flowcode
 
 1. Thống nhất package gốc trước khi tạo thêm nhiều class. Flowcode
    đang đề xuất `com.bluemoon`, source hiện tại là `com.example.demo`.
@@ -1553,3 +1555,213 @@ JWT authentication.
 **Nguyên tắc cập nhật:** chỉ đánh dấu hoàn thành khi có bằng chứng từ
 source code, lệnh build/test hoặc kết quả chạy thực tế. Migration đã
 chạy thành công không đồng nghĩa với API/CRUD nghiệp vụ đã hoàn thành.
+
+
+---
+
+## 20. Nhật ký tiến độ Backend – cập nhật ngày 10/12/2026
+
+> Phần này ghi nhận việc chuẩn hóa package và tạo cấu trúc test theo
+> `BlueMoon_Backend_Flowcode.xlsx`. Nội dung các mục lịch sử phía trên
+> được giữ nguyên. Trạng thái dưới đây dựa trên source ZIP người dùng
+> cung cấp và bản source đã điều chỉnh; chưa đồng nghĩa với việc đã
+> commit/push lên GitHub.
+
+### 20.1. Chuẩn hóa package gốc theo Flowcode
+
+- [x] Chốt package gốc là `com.bluemoon`.
+- [x] Sửa package khai báo của `BlueMoonApplication.java` từ
+  `com.example.demo` thành `com.bluemoon`.
+- [x] Sửa package các lớp cấu hình sang `com.bluemoon.config`.
+- [x] Chuyển các lớp `common` vào
+  `src/main/java/com/bluemoon/common/`.
+- [x] Chuyển các lớp `security` vào
+  `src/main/java/com/bluemoon/security/`.
+- [x] Sửa các package/import liên quan từ `com.example.demo...`
+  sang `com.bluemoon...`.
+- [x] Chuyển test mặc định sang
+  `src/test/java/com/bluemoon/BlueMoonApplicationTests.java`.
+- [x] Kiểm tra bản source đã điều chỉnh: không còn đường dẫn
+  `com/example/demo` và không còn chuỗi package `com.example.demo`
+  trong các file Java được đóng gói.
+
+**Lưu ý:** Tên thư mục Gradle hiện vẫn là `backend/demo/` theo repository
+và đường dẫn Flowcode; việc chuẩn hóa package Java không yêu cầu đổi tên
+thư mục Gradle này.
+
+### 20.2. Tạo cấu trúc test theo đúng Flowcode – Dev 1
+
+Đã tạo các file tại đúng đường dẫn được ghi trong Flowcode, các mục
+135–139:
+
+| STT Flowcode | Đường dẫn test | Phạm vi kiểm thử dự kiến |
+|---|---|---|
+| 135 | `src/test/java/com/bluemoon/auth/AuthServiceTest.java` | Đăng ký, đăng nhập, password encoder, tài khoản khóa, username/email trùng |
+| 136 | `src/test/java/com/bluemoon/apartment/ApartmentServiceTest.java` | Tạo/sửa/xóa mềm/tìm kiếm căn hộ và các ràng buộc |
+| 137 | `src/test/java/com/bluemoon/resident/ResidentServiceTest.java` | Cư dân, liên kết căn hộ và dữ liệu trùng |
+| 138 | `src/test/java/com/bluemoon/residentrecord/ResidentChangeServiceTest.java` | Biến động nhân khẩu và lịch sử cư trú |
+| 139 | `src/test/java/com/bluemoon/residenceregistration/ResidenceRecordServiceTest.java` | Tạm trú/tạm vắng, ngày hiệu lực và dữ liệu chồng lấn |
+
+- [x] Đã tạo đủ 5 file test với package tương ứng.
+- [x] Đường dẫn và tên file khớp các mục 135–139 trong Flowcode.
+- [ ] Chưa triển khai các test case thực thi được: các Service/Entity/
+  Repository nghiệp vụ tương ứng chưa hiện diện đầy đủ trong source
+  được cung cấp.
+- [ ] Các file test hiện được đánh dấu `@Disabled` để tránh tạo test
+  giả định API hoặc làm hỏng quá trình biên dịch khi lớp nghiệp vụ
+  chưa sẵn sàng.
+- [ ] Chưa có kết quả `gradlew test` xác nhận 5 nhóm test nghiệp vụ.
+
+**Phân biệt trạng thái:** Đã tạo *test scaffold* đúng vị trí; chưa thể
+coi là đã hoàn thành unit test nghiệp vụ.
+
+### 20.3. Những việc chưa được xác nhận
+
+- [ ] Chưa chạy `.\gradlew.bat clean build` trên bản source sau khi
+  chuẩn hóa package.
+- [ ] Chưa chạy `.\gradlew.bat test` trên bản source sau khi chuẩn hóa
+  package.
+- [ ] Chưa xác nhận các dependency giữa Security và Auth đã hoàn chỉnh.
+- [ ] Chưa triển khai đầy đủ AuthService, ApartmentService,
+  ResidentService, ResidentChangeService và ResidenceRecordService.
+- [ ] Chưa commit hoặc push các thay đổi này lên GitHub.
+
+Một số lớp Security hiện tham chiếu tới các lớp Auth nghiệp vụ chưa có
+đầy đủ trong source ZIP. Vì vậy không được suy luận rằng việc sửa package
+đồng nghĩa toàn bộ ứng dụng đã biên dịch hoặc khởi động thành công.
+
+### 20.4. Bản source đã điều chỉnh
+
+Bản ZIP được tạo sau khi chuẩn hóa package và bổ sung cấu trúc test:
+
+`BlueMoon_Flowcode_paths_corrected.zip`
+
+Bản này giữ cấu trúc dự án `backend/demo/`, loại bỏ thư mục cache/build
+và `.git` khỏi gói source, đồng thời chứa các thay đổi ở mục 20.1–20.2.
+
+### 20.5. Commit đề xuất
+
+Commit message:
+
+```text
+Chuẩn hóa package com.bluemoon và bổ sung khung test theo Flowcode
+```
+
+Nội dung commit:
+
+- Chuẩn hóa package Java từ `com.example.demo` sang `com.bluemoon`.
+- Sắp xếp lại các package `config`, `common` và `security`.
+- Chuyển test mặc định về package `com.bluemoon`.
+- Tạo 5 test scaffold cho Auth, Apartment, Resident,
+  ResidentRecord và ResidenceRegistration theo Flowcode.
+- Chưa bao gồm việc hoàn thiện unit test nghiệp vụ.
+
+Các lệnh kiểm tra và commit trên máy phát triển:
+
+```powershell
+git status
+git diff --check
+.\gradlew.bat clean build
+```
+
+Chỉ tiếp tục commit sau khi đã xem kết quả kiểm tra và rà soát
+`git status`, đặc biệt bảo đảm không đưa secret, file `.env`,
+mật khẩu database hoặc dữ liệu cá nhân thật lên GitHub.
+
+```powershell
+git add backend/demo/src
+git add "backend/BlueMoon Progress.md"
+git commit -m "Chuẩn hóa package com.bluemoon và bổ sung khung test theo Flowcode"
+git push origin Mirai-version
+```
+
+**Trạng thái Git:** Commit message và lệnh được đề xuất; chưa có bằng
+chứng commit hoặc push đã được thực thi thành công.
+
+### 20.6. Điểm tiếp tục
+
+1. Người dùng giải nén/đưa các thay đổi từ bản ZIP vào working tree
+   hiện tại, hoặc áp dụng trực tiếp các thay đổi tương ứng.
+2. Chạy `git status` và `git diff --check`.
+3. Chạy `.\gradlew.bat clean build`; nếu lỗi, xử lý lỗi thực tế trước
+   khi commit.
+4. Sau khi xác nhận build, commit và push lên nhánh `Mirai-version`.
+5. Tiếp tục triển khai các lớp nghiệp vụ theo Flowcode, sau đó bỏ
+   `@Disabled` và viết test thực tế cho các mục 135–139.
+
+---
+
+---
+
+## 21. Triển khai code module nghiệp vụ Dev 1 – cập nhật 10/12/2026
+
+> Phần này ghi nhận một bản source snapshot khác được cung cấp sau các bước ở mục 20.
+> Không gộp trạng thái xác minh giữa hai snapshot: phần code đã viết ở đây chưa được
+> xác nhận build/run; các kết quả ở mục 20 chỉ xác nhận package và test scaffold của
+> bản source tương ứng.
+
+### 20.1. Phạm vi đã viết
+
+Flowcode mục 35–81 (nhóm "Module nghiệp vụ – Dev 1"): `auth`, `user`,
+`apartment`, `resident`, `residentrecord`, `residenceregistration`
+(UC01–UC15, UC28). Để các module này biên dịch/chạy được, đã viết thêm các
+phần nền của Flowcode mục 18–32:
+
+- Đổi package gốc `com.example.demo` → `com.bluemoon`
+  (`BlueMoonApplication`, `BlueMoonApplicationTests`; đã xóa `DemoApplication*`).
+- `common`: `ApiResponse`, `PageResponse`, `BusinessException`, `NotFoundException`,
+  `ValidationErrorResponse`, `AuditableEntity`, `GlobalExceptionHandler`;
+  `dto/common/MessageResponse`.
+- `security`: `JwtService`, `JwtAuthenticationFilter`, `CustomUserDetailsService`, `CurrentUser`.
+- `config`: `SecurityConfig`, `CorsConfig`, `OpenApiConfig`.
+- `application.yml`: thêm `app.jwt.*` và `app.cors.allowed-origins`.
+
+File **thêm ngoài Flowcode** (cần thiết, đã ghi chú trong code):
+`security/AdminPrincipal`, `config/DevAccountSeeder` (profile `dev`, tạo tài
+khoản từ `app.test.accounts`), `common/Paging`, `common/SpecUtils`,
+`resident/service/ResidentHouseholdService`,
+`resident/dto/.../UpdateResidenceRecordRequest`,
+`ResidentChangeSpecification`, `ResidentSpecification`, `ResidenceRecordSpecification`.
+
+Không tạo: `AdminProfileMapper` (gộp vào `AdminUserMapper`), `IdResponse`
+(chưa dùng), `ValidationErrorResponse` có tạo. Chưa viết: test Dev 1 (Flowcode 135–139),
+`application-test.yml`, `SearchController` (UC27 – dùng endpoint search từng module).
+
+### 20.2. API đã có (chưa kiểm thử)
+
+| Nhóm | Endpoint |
+|---|---|
+| Auth | `POST /api/auth/login`, `POST /api/auth/register` (chỉ ADMIN_ROOT), `GET /api/auth/me` |
+| Profile | `GET/PUT /api/admin/profile`, `PUT /api/auth/change-password` |
+| Căn hộ | `POST/GET /api/apartments`, `GET/PUT/DELETE /api/apartments/{id}` |
+| Cư dân | `POST/GET /api/residents`, `GET/PUT/DELETE /api/residents/{id}`, `POST /api/residents/{id}/apartment`, `PUT /api/residents/{id}/head-of-household` |
+| Biến động | `POST/GET /api/resident-changes`, `GET /api/resident-changes/{id}` |
+| Tạm trú/vắng | `POST/GET /api/residence-records`, `GET/PUT /api/residence-records/{id}`, `PUT /api/residence-records/{id}/end` |
+
+### 20.3. Quy tắc nghiệp vụ đã chọn (cần hai Dev xác nhận)
+
+1. Chỉ `ADMIN_ROOT` được đăng ký Admin mới; tài khoản mới luôn là `ADMIN`.
+   `ADMIN_ROOT` đầu tiên (dev) được tạo bởi `DevAccountSeeder`; production cần cách khác.
+2. Đăng nhập sai/khóa trả cùng một thông báo; JWT stateless, không có logout phía server,
+   đổi mật khẩu **chưa** vô hiệu token cũ (mục 10.1 vẫn mở).
+3. Mã căn hộ không đổi sau khi tạo. Chuyển `INACTIVE` bị từ chối nếu còn cư dân đang ở.
+   Xóa căn hộ: còn cư dân → 409; từng có dữ liệu → `INACTIVE`; sạch → xóa vật lý.
+4. Cư dân: CCCD 9 hoặc 12 số, danh sách che CCCD (4 số cuối), chi tiết trả đầy đủ.
+   Xóa: sạch → xóa vật lý; có lịch sử → `INACTIVE` + kết thúc cư trú + ghi `GIAM_NHAN_KHAU`.
+5. `ResidentStatus`: `ACTIVE`, `MOVED_OUT`, `INACTIVE`. Tạm trú/tạm vắng **không** ghi đè trạng thái này.
+6. Biến động: `TANG_NHAN_KHAU`/`CHUYEN_DEN` tạo liên kết; `GIAM_NHAN_KHAU`/`CHUYEN_DI` kết thúc liên kết
+   (→ `INACTIVE`/`MOVED_OUT`); `THAY_DOI_THONG_TIN` chỉ ghi lịch sử. Không cho ngày ở tương lai.
+   Chủ hộ không rời đi được khi còn thành viên khác; phải đổi chủ hộ trước.
+7. Tạm trú/tạm vắng: `TAM_VANG` chỉ cho cư dân đang có căn hộ; hai hồ sơ `ACTIVE` cùng cư dân + cùng loại
+   không được chồng lấn; hồ sơ quá hạn hiển thị cờ `expired` khi đọc (không có job nền).
+
+### 20.4. Trạng thái xác minh
+
+- [x] Kiểm tra bằng `javac` (JDK 21) trên toàn bộ 81 file: **không có lỗi cú pháp** và không có
+  tham chiếu sai giữa các lớp của dự án.
+- [ ] **Chưa** chạy `gradlew build` (môi trường kiểm tra không tải được thư viện Maven):
+  chưa xác minh tương thích Spring Boot 4.2.0 / Spring Security 7 / Hibernate 7 / Spring Data JPA 4.
+- [ ] Chưa chạy ứng dụng, chưa gọi API thực tế, chưa có unit/integration test.
+- [ ] `JWT_SECRET` (≥ 32 ký tự) là bắt buộc; thiếu thì ứng dụng không khởi động.
+  `contextLoads()` vẫn cần PostgreSQL + `JWT_SECRET`.
+- [ ] `application-dev.yml` đang chứa mật khẩu rõ của tài khoản thử nghiệm: chỉ dùng dev, không dùng cho production.

@@ -1,13 +1,10 @@
-
 package com.bluemoon.common;
 
-public class NotFoundException extends RuntimeException {
+import org.springframework.http.HttpStatus;
+
+public class NotFoundException extends BusinessException {
 
     public NotFoundException(String message) {
-        super(message);
-    }
-
-    public NotFoundException(String resourceName, Object resourceId) {
-        super(resourceName + " không tồn tại với ID: " + resourceId);
+        super(HttpStatus.NOT_FOUND, "NOT_FOUND", message);
     }
 }
