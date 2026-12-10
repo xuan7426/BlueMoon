@@ -9,6 +9,8 @@ import Pagination from '../../components/common/Pagination';
 import StateContainer from '../../components/common/StateContainer';
 import Modal from '../../components/common/Modal';
 
+const PAGE_SIZE = 5;
+
 const EMPTY_FORM = {
   licensePlate: '',
   vehicleType: 'MOTORBIKE',
@@ -27,7 +29,7 @@ export default function VehiclesPage() {
   const [vehicles, setVehicles] = useState([]);
   const [apartments, setApartments] = useState([]);
   const [residents, setResidents] = useState([]);
-  const [pagination, setPagination] = useState({ page: 0, size: 8, totalElements: 0, totalPages: 1 });
+  const [pagination, setPagination] = useState({ page: 0, size: PAGE_SIZE, totalElements: 0, totalPages: 1 });
   const [filters, setFilters] = useState({
     keyword: searchParams.get('q') || '',
     vehicleType: '',
@@ -50,13 +52,13 @@ export default function VehiclesPage() {
     setError(null);
     try {
       const [vehRes, lookup] = await Promise.all([
-        vehicleParkingService.listVehicles({ ...filters, size: 8 }),
+        vehicleParkingService.listVehicles({ ...filters, size: PAGE_SIZE }),
         vehicleParkingService.getApartmentsAndResidents(),
       ]);
       setVehicles(vehRes.content || []);
       setPagination({
         page: vehRes.page || 0,
-        size: vehRes.size || 8,
+        size: vehRes.size || PAGE_SIZE,
         totalElements: vehRes.totalElements || 0,
         totalPages: vehRes.totalPages || 1,
       });
@@ -140,12 +142,18 @@ export default function VehiclesPage() {
       if (editingVehicle) {
         await vehicleParkingService.updateVehicle(editingVehicle.id, formData);
         showToast(`Đã cập nhật phương tiện ${formData.licensePlate.toUpperCase()}!`);
+        setFormModalOpen(false);
+        loadData();
       } else {
         await vehicleParkingService.createVehicle(formData);
         showToast(`Đã đăng ký phương tiện ${formData.licensePlate.toUpperCase()} thành công!`);
+        setFormModalOpen(false);
+        if (filters.page !== 0) {
+          setFilters((f) => ({ ...f, page: 0 }));
+        } else {
+          loadData();
+        }
       }
-      setFormModalOpen(false);
-      loadData();
     } catch (err) {
       setFormError(err.message || 'Không thể lưu thông tin phương tiện.');
     } finally {
@@ -160,7 +168,7 @@ export default function VehiclesPage() {
         <div>
           <h1 className="text-2xl font-semibold text-[#0F172A] tracking-tight">Quản lý phương tiện đăng ký</h1>
           <p className="text-sm text-[#64748B] mt-0.5">
-            Quản lý danh sách xe đạp, xe máy, ô tô của cư dân và trạng thái áp dụng phí gửi xe (UC26 – UC27)
+            Quản lý danh sách xe đạp, xe máy, ô tô của cư dân và trạng thái áp dụng phí gửi xe
           </p>
         </div>
         <button
@@ -271,7 +279,7 @@ export default function VehiclesPage() {
                         <button
                           type="button"
                           onClick={() => openEditModal(v)}
-                          title="Chỉnh sửa (UC27)"
+                          title="Chỉnh sửa"
                           className="p-1.5 rounded-[6px] text-[#475569] hover:text-[#0D9488] hover:bg-[#F0FDFA] transition"
                         >
                           <Pencil className="w-4 h-4" />

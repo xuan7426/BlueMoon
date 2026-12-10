@@ -76,7 +76,7 @@ export default function GlobalSearchPage() {
       <div>
         <h1 className="text-2xl font-semibold text-[#0F172A] tracking-tight">Tra cứu tìm kiếm thông tin tổng hợp</h1>
         <p className="text-sm text-[#64748B] mt-0.5">
-          Tìm kiếm nhanh theo mã căn hộ, tên cư dân, số điện thoại, biển số xe, mã khoản thu hoặc mã giao dịch (UC33)
+          Tìm kiếm nhanh theo mã căn hộ, tên cư dân, số điện thoại, biển số xe, mã khoản thu hoặc mã giao dịch
         </p>
       </div>
 
@@ -98,6 +98,17 @@ export default function GlobalSearchPage() {
             className="h-10 px-5 bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-medium rounded-[8px] transition"
           >
             Tìm kiếm
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setKeyword('');
+              setSelectedCategories(CATEGORY_OPTIONS.map((c) => c.key));
+              setSearchParams({});
+            }}
+            className="h-10 px-4 bg-white border border-[#E2E8F0] hover:bg-slate-50 text-[#475569] text-sm font-medium rounded-[8px] transition"
+          >
+            Đặt lại
           </button>
         </form>
 

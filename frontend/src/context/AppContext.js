@@ -9,7 +9,6 @@ const AppContext = createContext(null);
 export function AppProvider({ children, initialUser = null }) {
   const [toasts, setToasts] = useState([]);
   const [mockMode, setMockMode] = useState(isMockMode());
-  const [uiPreviewState, setUiPreviewState] = useState('normal'); // normal | loading | empty | error
   const [currentUser, setCurrentUser] = useState(() => (initialUser ? normalizeUser(initialUser) : null));
   const [authLoading, setAuthLoading] = useState(!initialUser);
 
@@ -105,8 +104,6 @@ export function AppProvider({ children, initialUser = null }) {
         mockMode,
         toggleApiMode,
         handleResetDemoData,
-        uiPreviewState,
-        setUiPreviewState,
         currentUser,
         authLoading,
         login,

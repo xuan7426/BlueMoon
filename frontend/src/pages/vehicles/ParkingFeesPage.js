@@ -2,13 +2,17 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Check, Search, Sparkles } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { vehicleParkingService } from '../../services/vehicleParkingService';
-import { formatVND, VEHICLE_DEFAULT_RATES, VEHICLE_TYPE_LABELS } from '../../utils/formatters';
+import { useFeePeriods } from '../../hooks/useFeePeriods';
+import { formatDate, formatVND, VEHICLE_DEFAULT_RATES, VEHICLE_TYPE_LABELS } from '../../utils/formatters';
 import StatusBadge from '../../components/common/StatusBadge';
 import Pagination from '../../components/common/Pagination';
 import StateContainer from '../../components/common/StateContainer';
 
+const PAGE_SIZE = 5;
+
 export default function ParkingFeesPage() {
   const { showToast } = useApp();
+  const { periodOptions, periods } = useFeePeriods();
   const [activeTab, setActiveTab] = useState('tracking'); // 'tracking' (UC29) | 'generate' (UC28)
 
   // UC29 Tracking state
@@ -26,7 +30,7 @@ export default function ParkingFeesPage() {
     totalRemainingAmount: 0,
   });
   const [detailRows, setDetailRows] = useState([]);
-  const [pagination, setPagination] = useState({ page: 0, size: 8, totalElements: 0, totalPages: 1 });
+  const [pagination, setPagination] = useState({ page: 0, size: PAGE_SIZE, totalElements: 0, totalPages: 1 });
   const [loadingTrack, setLoadingTrack] = useState(true);
   const [errorTrack, setErrorTrack] = useState(null);
 
@@ -40,6 +44,8 @@ export default function ParkingFeesPage() {
   });
   const [previewData, setPreviewData] = useState(null);
   const [generatedList, setGeneratedList] = useState([]);
+  const [genPagination, setGenPagination] = useState({ page: 0, size: PAGE_SIZE, totalElements: 0, totalPages: 1 });
+  const [genPage, setGenPage] = useState(0);
   const [loadingGen, setLoadingGen] = useState(false);
 
   const loadTracking = useCallback(async () => {
@@ -53,7 +59,7 @@ export default function ParkingFeesPage() {
         }),
         vehicleParkingService.getParkingDetails({
           ...trackFilters,
-          size: 8,
+          size: PAGE_SIZE,
         }),
         vehicleParkingService.getApartmentsAndResidents(),
       ]);
@@ -61,7 +67,7 @@ export default function ParkingFeesPage() {
       setDetailRows(detRes.content || []);
       setPagination({
         page: detRes.page || 0,
-        size: detRes.size || 8,
+        size: detRes.size || PAGE_SIZE,
         totalElements: detRes.totalElements || 0,
         totalPages: detRes.totalPages || 1,
       });
@@ -79,12 +85,22 @@ export default function ParkingFeesPage() {
 
   const loadGeneratedList = useCallback(async () => {
     try {
-      const res = await vehicleParkingService.listParkingFees({ period: genForm.period, size: 20 });
+      const res = await vehicleParkingService.listParkingFees({
+        period: genForm.period,
+        page: genPage,
+        size: PAGE_SIZE,
+      });
       setGeneratedList(res.content || []);
+      setGenPagination({
+        page: res.page || 0,
+        size: res.size || PAGE_SIZE,
+        totalElements: res.totalElements || 0,
+        totalPages: res.totalPages || 1,
+      });
     } catch {
       // ignore
     }
-  }, [genForm.period]);
+  }, [genForm.period, genPage]);
 
   useEffect(() => {
     if (activeTab === 'generate') {
@@ -102,6 +118,7 @@ export default function ParkingFeesPage() {
         customRates: genForm.rates,
       });
       setPreviewData(res);
+      setGenPage(0);
       showToast('Đã tính thử phí gửi xe cho các phương tiện đang ACTIVE.', 'info');
     } catch (err) {
       showToast(err.message, 'error');
@@ -119,8 +136,12 @@ export default function ParkingFeesPage() {
         vehicleType: genForm.vehicleType,
         customRates: genForm.rates,
       });
-      showToast(`Đã lập thành công ${res.createdCount} bản ghi phí gửi xe kỳ ${genForm.period}!`);
+      const parts = [];
+      if (res.createdCount > 0) parts.push(`lập mới ${res.createdCount} bản ghi`);
+      if (res.updatedCount > 0) parts.push(`cập nhật ${res.updatedCount} bản ghi`);
+      showToast(`Đã ${parts.join(' và ') || 'lập'} phí gửi xe kỳ ${genForm.period}!`);
       setPreviewData(null);
+      setGenPage(0);
       await Promise.all([loadGeneratedList(), loadTracking()]);
     } catch (err) {
       showToast(err.message, 'error');
@@ -136,7 +157,7 @@ export default function ParkingFeesPage() {
         <div>
           <h1 className="text-2xl font-semibold text-[#0F172A] tracking-tight">Phí gửi xe hàng tháng</h1>
           <p className="text-sm text-[#64748B] mt-0.5">
-            Theo dõi tình hình thu phí gửi xe và lập bảng phí hàng tháng theo phương tiện ACTIVE (UC28 – UC29)
+            Theo dõi tình hình thu phí gửi xe và lập bảng phí hàng tháng theo phương tiện đang hoạt động
           </p>
         </div>
 
@@ -149,7 +170,7 @@ export default function ParkingFeesPage() {
               activeTab === 'tracking' ? 'bg-[#0D9488] text-white' : 'text-[#64748B] hover:text-[#0F172A]'
             }`}
           >
-            Theo dõi thu phí (UC29)
+            Theo dõi thu phí
           </button>
           <button
             type="button"
@@ -158,7 +179,7 @@ export default function ParkingFeesPage() {
               activeTab === 'generate' ? 'bg-[#0D9488] text-white' : 'text-[#64748B] hover:text-[#0F172A]'
             }`}
           >
-            Lập phí gửi xe tháng (UC28)
+            Lập phí gửi xe tháng
           </button>
         </div>
       </div>
@@ -216,8 +237,11 @@ export default function ParkingFeesPage() {
               className="h-9 px-3 text-sm bg-white border border-[#E2E8F0] rounded-[8px]"
             >
               <option value="">Tất cả kỳ thu</option>
-              <option value="12/2026">Tháng 12/2026</option>
-              <option value="01/2027">Tháng 01/2027</option>
+              {periodOptions.map((m) => (
+                <option key={m} value={m}>
+                  Tháng {m}
+                </option>
+              ))}
             </select>
             <select
               value={trackFilters.vehicleType}
@@ -316,14 +340,32 @@ export default function ParkingFeesPage() {
           <div className="bg-white border border-[#CCFBF1] rounded-[12px] p-6 space-y-5">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="text-sm font-semibold text-[#0D9488]">
-                Cấu hình lập phí gửi xe hàng tháng (UC28)
+                Cấu hình lập phí gửi xe hàng tháng
               </div>
               <div className="text-xs text-[#64748B]">
-                Đơn giá mặc định: Xe máy <strong>70.000đ</strong> • Ô tô <strong>1.200.000đ</strong> / xe / tháng
+                Đơn giá mặc định: Xe đạp <strong>20.000đ</strong> • Xe máy <strong>70.000đ</strong> • Ô tô{' '}
+                <strong>1.200.000đ</strong> / xe / tháng
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            {(() => {
+              const today = new Date().toISOString().slice(0, 10);
+              const matchedPeriod = periods.find(
+                (p) => p.month === genForm.period || p.name === genForm.period
+              );
+              const canReapply = Boolean(
+                matchedPeriod && matchedPeriod.startDate && today < matchedPeriod.startDate
+              );
+              return canReapply ? (
+                <div className="p-3 rounded-[8px] bg-[#F0FDFA] border border-[#CCFBF1] text-xs text-[#0F766E]">
+                  Kỳ thu <strong>{genForm.period}</strong> chưa đến ngày mở đầu (
+                  <span className="tabular-nums font-medium">{formatDate(matchedPeriod.startDate)}</span>) — bạn có
+                  thể xác nhận lập và cập nhật lại bảng phí nhiều lần.
+                </div>
+              ) : null;
+            })()}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
                 <label className="block text-xs font-medium text-[#0F172A] mb-1">Tháng / năm thu phí</label>
                 <select
@@ -331,12 +373,15 @@ export default function ParkingFeesPage() {
                   onChange={(e) => {
                     setGenForm((g) => ({ ...g, period: e.target.value }));
                     setPreviewData(null);
+                    setGenPage(0);
                   }}
                   className="w-full h-10 px-3 text-sm bg-white border border-[#E2E8F0] rounded-[8px]"
                 >
-                  <option value="12/2026">12/2026</option>
-                  <option value="01/2027">01/2027</option>
-                  <option value="02/2027">02/2027</option>
+                  {periodOptions.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div>
@@ -368,9 +413,25 @@ export default function ParkingFeesPage() {
                 </select>
               </div>
               <div>
+                <label className="block text-xs font-medium text-[#0F172A] mb-1">Đơn giá Xe đạp (VNĐ)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={genForm.rates.BIKE}
+                  onChange={(e) =>
+                    setGenForm((g) => ({
+                      ...g,
+                      rates: { ...g.rates, BIKE: Number(e.target.value) },
+                    }))
+                  }
+                  className="w-full h-10 px-3 text-sm tabular-nums border border-[#E2E8F0] rounded-[8px]"
+                />
+              </div>
+              <div>
                 <label className="block text-xs font-medium text-[#0F172A] mb-1">Đơn giá Xe máy (VNĐ)</label>
                 <input
                   type="number"
+                  min="0"
                   value={genForm.rates.MOTORBIKE}
                   onChange={(e) =>
                     setGenForm((g) => ({
@@ -385,6 +446,7 @@ export default function ParkingFeesPage() {
                 <label className="block text-xs font-medium text-[#0F172A] mb-1">Đơn giá Ô tô (VNĐ)</label>
                 <input
                   type="number"
+                  min="0"
                   value={genForm.rates.CAR}
                   onChange={(e) =>
                     setGenForm((g) => ({
@@ -448,7 +510,10 @@ export default function ParkingFeesPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F1F5F9]">
-                  {(previewData ? previewData.items : generatedList).map((item) => (
+                  {(previewData
+                    ? previewData.items.slice(genPage * PAGE_SIZE, (genPage + 1) * PAGE_SIZE)
+                    : generatedList
+                  ).map((item) => (
                     <tr
                       key={item.id || `${item.vehicleId}_${item.period}`}
                       className={`hover:bg-[#F0FDFA]/50 ${item.isDuplicate ? 'opacity-50 bg-slate-50' : ''}`}
@@ -466,6 +531,10 @@ export default function ParkingFeesPage() {
                           <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-200 text-[#475569]">
                             Đã lập trong kỳ
                           </span>
+                        ) : item.willUpdate ? (
+                          <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#F0FDFA] text-[#0D9488]">
+                            Sẽ cập nhật lại
+                          </span>
                         ) : (
                           <StatusBadge status={item.status} />
                         )}
@@ -482,6 +551,17 @@ export default function ParkingFeesPage() {
                 </tbody>
               </table>
             </div>
+            <Pagination
+              page={genPage}
+              size={PAGE_SIZE}
+              totalElements={previewData ? previewData.items.length : genPagination.totalElements}
+              totalPages={
+                previewData
+                  ? Math.max(1, Math.ceil(previewData.items.length / PAGE_SIZE))
+                  : genPagination.totalPages
+              }
+              onPageChange={(p) => setGenPage(p)}
+            />
           </div>
         </div>
       )}

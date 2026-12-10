@@ -14,12 +14,14 @@ import StateContainer from '../../components/common/StateContainer';
 import Modal from '../../components/common/Modal';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 
+const PAGE_SIZE = 5;
+
 const EMPTY_FORM = {
   name: '',
   category: 'Phí bắt buộc',
   description: '',
   unitPrice: '',
-  unit: 'm²',
+  unit: '',
   calculationMethod: 'BY_AREA',
   billingCycle: 'MONTHLY',
   effectiveFrom: '',
@@ -30,7 +32,7 @@ export default function FeeCatalogPage() {
   const { showToast } = useApp();
 
   const [fees, setFees] = useState([]);
-  const [pagination, setPagination] = useState({ page: 0, size: 8, totalElements: 0, totalPages: 1 });
+  const [pagination, setPagination] = useState({ page: 0, size: PAGE_SIZE, totalElements: 0, totalPages: 1 });
   const [filters, setFilters] = useState({ keyword: '', status: '', calculationMethod: '', page: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -53,12 +55,12 @@ export default function FeeCatalogPage() {
         status: filters.status,
         calculationMethod: filters.calculationMethod,
         page: filters.page,
-        size: 8,
+        size: PAGE_SIZE,
       });
       setFees(res.content || []);
       setPagination({
         page: res.page || 0,
-        size: res.size || 8,
+        size: res.size || PAGE_SIZE,
         totalElements: res.totalElements || 0,
         totalPages: res.totalPages || 1,
       });
@@ -136,6 +138,8 @@ export default function FeeCatalogPage() {
           unitPrice: Number(formData.unitPrice),
         });
         showToast(`Đã cập nhật khoản thu ${editingFee.id} thành công!`);
+        setFormModalOpen(false);
+        loadFees();
       } else {
         await feeService.createFee({
           ...formData,
@@ -143,9 +147,13 @@ export default function FeeCatalogPage() {
           unitPrice: Number(formData.unitPrice),
         });
         showToast('Đã tạo danh mục khoản thu mới thành công!');
+        setFormModalOpen(false);
+        if (filters.page !== 0) {
+          setFilters((f) => ({ ...f, page: 0 }));
+        } else {
+          loadFees();
+        }
       }
-      setFormModalOpen(false);
-      loadFees();
     } catch (err) {
       setFormError(err.message || 'Không thể lưu khoản thu.');
     } finally {
@@ -175,7 +183,7 @@ export default function FeeCatalogPage() {
         <div>
           <h1 className="text-2xl font-semibold text-[#0F172A] tracking-tight">Quản lý danh mục khoản thu</h1>
           <p className="text-sm text-[#64748B] mt-0.5">
-            Thiết lập đơn giá, phương pháp tính, chu kỳ và thời điểm hiệu lực khoản thu (UC20 – UC22)
+            Thiết lập đơn giá, phương pháp tính, chu kỳ và thời điểm hiệu lực khoản thu
           </p>
         </div>
         <button
@@ -291,7 +299,7 @@ export default function FeeCatalogPage() {
                         <button
                           type="button"
                           onClick={() => openEditModal(fee)}
-                          title="Chỉnh sửa (UC21)"
+                          title="Chỉnh sửa"
                           className="p-1.5 rounded-[6px] text-[#475569] hover:text-[#0D9488] hover:bg-[#F0FDFA] transition"
                         >
                           <Pencil className="w-4 h-4" />
@@ -299,7 +307,7 @@ export default function FeeCatalogPage() {
                         <button
                           type="button"
                           onClick={() => setDeleteTarget(fee)}
-                          title="Xóa / Ngừng áp dụng (UC22)"
+                          title="Xóa / Ngừng áp dụng"
                           className="p-1.5 rounded-[6px] text-[#475569] hover:text-[#DC2626] hover:bg-[#FEF2F2] transition"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -333,7 +341,7 @@ export default function FeeCatalogPage() {
             <div className="p-3 rounded-[8px] bg-[#F0FDFA] border border-[#CCFBF1] flex items-start gap-2 text-xs text-[#0F766E]">
               <Info className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
-                Lưu ý nghiệp vụ (UC21): Thay đổi đơn giá sẽ áp dụng theo ngày hiệu lực mới, không làm thay đổi ngược số tiền đã lập ở các kỳ trước.
+                Lưu ý nghiệp vụ: Thay đổi đơn giá sẽ áp dụng theo ngày hiệu lực mới, không làm thay đổi ngược số tiền đã lập ở các kỳ trước.
               </span>
             </div>
           )}
@@ -411,7 +419,7 @@ export default function FeeCatalogPage() {
                 required
                 value={formData.unit}
                 onChange={(e) => setFormData((d) => ({ ...d, unit: e.target.value }))}
-                placeholder="m², hộ, phương tiện..."
+                placeholder="VD: m², hộ, phương tiện..."
                 className="w-full h-9 px-3 text-sm border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:border-[#0D9488]"
               />
             </div>

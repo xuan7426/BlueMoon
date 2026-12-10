@@ -132,7 +132,16 @@ export default function FeePeriodBillingPage() {
     e.preventDefault();
     try {
       const created = await feeService.createFeePeriod(newPeriod);
-      setPeriods((prev) => [created, ...prev]);
+      const refreshedList = await feeService.listFeePeriods();
+      const seen = new Set();
+      const uniquePeriods = [];
+      (refreshedList || []).forEach((item) => {
+        if (item && !seen.has(item.id)) {
+          seen.add(item.id);
+          uniquePeriods.push(item);
+        }
+      });
+      setPeriods(uniquePeriods);
       setSelectedPeriodId(created.id);
       setPeriodModalOpen(false);
       showToast(`Đã tạo kỳ thu ${created.name} thành công!`);
@@ -151,7 +160,7 @@ export default function FeePeriodBillingPage() {
         <div>
           <h1 className="text-2xl font-semibold text-[#0F172A] tracking-tight">Lập danh sách phí phải đóng</h1>
           <p className="text-sm text-[#64748B] mt-0.5">
-            Chọn kỳ thu, khoản thu để tính thử (Preview) và xác nhận lập công nợ chính thức cho các căn hộ (UC23)
+            Chọn kỳ thu, khoản thu để tính thử (Preview) và xác nhận lập công nợ chính thức cho các căn hộ
           </p>
         </div>
         <button
@@ -405,7 +414,7 @@ export default function FeePeriodBillingPage() {
       </StateContainer>
 
       {/* Modal Create Period */}
-      <Modal open={periodModalOpen} title="Tạo kỳ thu mới (UC23)" onClose={() => setPeriodModalOpen(false)}>
+      <Modal open={periodModalOpen} title="Tạo kỳ thu mới" onClose={() => setPeriodModalOpen(false)}>
         <form onSubmit={handleCreatePeriod} className="space-y-3.5">
           <div>
             <label className="block text-xs font-medium text-[#0F172A] mb-1">Tên kỳ thu *</label>

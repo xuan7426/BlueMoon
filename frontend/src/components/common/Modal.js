@@ -5,9 +5,9 @@ export default function Modal({ open, title, subtitle, onClose, maxWidth = 'max-
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#0F172A]/40 flex items-center justify-center p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-[#0F172A]/40 flex items-start justify-center pt-6 sm:pt-10 px-4 pb-8 overflow-y-auto">
       <div
-        className={`w-full ${maxWidth} bg-white border border-[#E2E8F0] rounded-[12px] p-6 space-y-4 animate-fade-in my-auto shadow-xl`}
+        className={`w-full ${maxWidth} bg-white border border-[#E2E8F0] rounded-[12px] p-6 space-y-4 animate-fade-in shadow-xl`}
       >
         <div className="flex items-start justify-between gap-3">
           <div>

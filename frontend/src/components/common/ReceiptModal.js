@@ -6,7 +6,7 @@ export default function ReceiptModal({ receipt, onClose }) {
   if (!receipt) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#0F172A]/40 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-[#0F172A]/40 flex items-start justify-center pt-6 sm:pt-10 px-4 pb-8 overflow-y-auto">
       <div
         id="printable-receipt"
         className="w-full max-w-[460px] bg-white border-2 border-[#0D9488] rounded-[12px] p-6 animate-fade-in shadow-xl"

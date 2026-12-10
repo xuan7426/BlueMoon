@@ -1,6 +1,5 @@
 import React from 'react';
 import { AlertCircle, FolderOpen, RefreshCw } from 'lucide-react';
-import { useApp } from '../../context/AppContext';
 
 export default function StateContainer({
   loading = false,
@@ -12,13 +11,7 @@ export default function StateContainer({
   onResetEmpty,
   children,
 }) {
-  const { uiPreviewState, setUiPreviewState } = useApp();
-
-  const effectiveLoading = loading || uiPreviewState === 'loading';
-  const effectiveError = uiPreviewState === 'error' ? 'Không thể kết nối máy chủ hoặc tải dữ liệu (Demo trạng thái Error Mục 8.6).' : error;
-  const effectiveEmpty = !effectiveLoading && !effectiveError && (isEmpty || uiPreviewState === 'empty');
-
-  if (effectiveLoading) {
+  if (loading) {
     return (
       <div className="space-y-4 animate-fade-in">
         <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-6 space-y-4">
@@ -34,30 +27,29 @@ export default function StateContainer({
     );
   }
 
-  if (effectiveError) {
+  if (error) {
     return (
       <div className="bg-white border border-red-200 rounded-[12px] py-14 px-6 flex flex-col items-center justify-center text-center animate-fade-in">
         <div className="w-12 h-12 rounded-full bg-[#FEF2F2] border border-red-200 flex items-center justify-center text-[#DC2626] mb-3.5">
           <AlertCircle className="w-6 h-6" />
         </div>
         <h3 className="text-base font-semibold text-[#0F172A]">Có lỗi khi tải hoặc xử lý dữ liệu</h3>
-        <p className="text-sm text-[#64748B] max-w-md mt-1">{effectiveError}</p>
-        <button
-          type="button"
-          onClick={() => {
-            if (uiPreviewState === 'error') setUiPreviewState('normal');
-            if (onRetry) onRetry();
-          }}
-          className="mt-5 px-4 py-2 bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-medium rounded-[8px] flex items-center gap-2 transition"
-        >
-          <RefreshCw className="w-4 h-4" />
-          <span>Thử lại</span>
-        </button>
+        <p className="text-sm text-[#64748B] max-w-md mt-1">{error}</p>
+        {onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="mt-5 px-4 py-2 bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-medium rounded-[8px] flex items-center gap-2 transition"
+          >
+            <RefreshCw className="w-4 h-4" />
+            <span>Thử lại</span>
+          </button>
+        )}
       </div>
     );
   }
 
-  if (effectiveEmpty) {
+  if (isEmpty) {
     return (
       <div className="bg-white border border-[#E2E8F0] rounded-[12px] py-16 px-6 flex flex-col items-center justify-center text-center animate-fade-in">
         <div className="w-14 h-14 rounded-full bg-[#F0FDFA] border border-[#CCFBF1] flex items-center justify-center text-[#0D9488] mb-4">
@@ -65,13 +57,10 @@ export default function StateContainer({
         </div>
         <h3 className="text-base font-semibold text-[#0F172A]">{emptyTitle}</h3>
         <p className="text-sm text-[#64748B] max-w-md mt-1">{emptyDescription}</p>
-        {(onResetEmpty || uiPreviewState === 'empty') && (
+        {onResetEmpty && (
           <button
             type="button"
-            onClick={() => {
-              if (uiPreviewState === 'empty') setUiPreviewState('normal');
-              if (onResetEmpty) onResetEmpty();
-            }}
+            onClick={onResetEmpty}
             className="mt-5 px-4 py-2 bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-medium rounded-[8px] transition"
           >
             Quay lại danh sách

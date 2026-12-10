@@ -3,6 +3,7 @@ import { CheckCircle2, Search } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { paymentService } from '../../services/paymentService';
 import { formatAdminLabel } from '../../services/authService';
+import { useFeePeriods } from '../../hooks/useFeePeriods';
 import { formatVND } from '../../utils/formatters';
 import StatusBadge from '../../components/common/StatusBadge';
 import StateContainer from '../../components/common/StateContainer';
@@ -10,6 +11,7 @@ import ReceiptModal from '../../components/common/ReceiptModal';
 
 export default function PaymentCollectionPage() {
   const { showToast, currentUser } = useApp();
+  const { periodOptions } = useFeePeriods();
 
   const [filters, setFilters] = useState({
     apartmentCode: '',
@@ -119,7 +121,7 @@ export default function PaymentCollectionPage() {
       <div>
         <h1 className="text-2xl font-semibold text-[#0F172A] tracking-tight">Ghi nhận thu phí & Xuất biên lai</h1>
         <p className="text-sm text-[#64748B] mt-0.5">
-          Tìm kiếm khoản phí phải đóng, ghi nhận thanh toán tiền mặt / chuyển khoản và xuất biên lai điện tử (UC24)
+          Tìm kiếm khoản phí phải đóng, ghi nhận thanh toán tiền mặt / chuyển khoản và xuất biên lai điện tử
         </p>
       </div>
 
@@ -155,8 +157,11 @@ export default function PaymentCollectionPage() {
           className="h-9 px-3 text-sm border border-[#E2E8F0] rounded-[8px] bg-white focus:outline-none focus:border-[#0D9488]"
         >
           <option value="">Tất cả kỳ thu</option>
-          <option value="12/2026">12/2026</option>
-          <option value="11/2026">11/2026</option>
+          {periodOptions.map((m) => (
+            <option key={m} value={m}>
+              {m}
+            </option>
+          ))}
         </select>
         <select
           value={filters.status}

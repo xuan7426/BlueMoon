@@ -120,6 +120,7 @@ export const paymentService = {
     const feeQ = (params.feeName || '').trim().toLowerCase();
     const period = params.periodName || '';
     const method = params.paymentMethod || '';
+    const paymentDate = params.paymentDate || '';
     const fromDate = params.fromDate || '';
     const toDate = params.toDate || '';
     const status = params.status || '';
@@ -136,9 +137,10 @@ export const paymentService = {
       const mMethod = !method || p.paymentMethod === method;
       const mStatus = !status || p.status === status;
       const dateOnly = p.paymentDate.slice(0, 10);
+      const mExactDate = !paymentDate || dateOnly === paymentDate;
       const mFrom = !fromDate || dateOnly >= fromDate;
       const mTo = !toDate || dateOnly <= toDate;
-      return mApt && mRes && mFee && mPeriod && mMethod && mStatus && mFrom && mTo;
+      return mApt && mRes && mFee && mPeriod && mMethod && mStatus && mExactDate && mFrom && mTo;
     });
 
     return paginateList(filtered, params.page || 0, params.size || 10);

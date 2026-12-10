@@ -134,33 +134,40 @@ export const feeService = {
       return request('/fee-periods');
     }
     await delay(140);
-    return getMockDb().feePeriods;
+    return [...getMockDb().feePeriods];
   },
 
   // UC23: POST /fee-periods
   async createFeePeriod(payload) {
     if (!isMockMode()) {
-      return request('/fee-periods', {
+      const created = await request('/fee-periods', {
         method: 'POST',
         body: JSON.stringify(payload),
       });
+      window.dispatchEvent(new CustomEvent('bluemoon:periods-changed'));
+      return created;
     }
     await delay();
     const db = getMockDb();
     if (payload.startDate > payload.endDate) {
       throw new ApiError(400, 'Ngày bắt đầu kỳ thu không được lớn hơn ngày kết thúc.');
     }
+    const derivedMonth =
+      (payload.month || '').trim() ||
+      (payload.startDate ? `${payload.startDate.slice(5, 7)}/${payload.startDate.slice(0, 4)}` : '');
+
     const newPeriod = {
       id: `PER-${Date.now().toString().slice(-6)}`,
       name: payload.name,
-      month: payload.month || payload.startDate.slice(0, 7),
+      month: derivedMonth,
       startDate: payload.startDate,
       endDate: payload.endDate,
       dueDate: payload.dueDate,
       status: payload.status || 'OPEN',
     };
-    db.feePeriods.unshift(newPeriod);
+    db.feePeriods = [newPeriod, ...db.feePeriods];
     saveMockDb(db);
+    window.dispatchEvent(new CustomEvent('bluemoon:periods-changed'));
     return newPeriod;
   },
 

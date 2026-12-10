@@ -54,7 +54,7 @@ export default function ContributionStatisticsPage() {
       <div>
         <h1 className="text-2xl font-semibold text-[#0F172A] tracking-tight">Thống kê khoản đóng góp tự nguyện</h1>
         <p className="text-sm text-[#64748B] mt-0.5">
-          Theo dõi tiến độ các chương trình vận động và tra cứu chi tiết từng giao dịch đóng góp (UC35)
+          Theo dõi tiến độ các chương trình vận động và tra cứu chi tiết từng giao dịch đóng góp
         </p>
       </div>
 
@@ -133,20 +133,24 @@ export default function ContributionStatisticsPage() {
           <option value="COMPLETED">COMPLETED</option>
           <option value="CANCELLED">CANCELLED</option>
         </select>
-        <input
-          type="date"
-          value={filters.fromDate}
-          onChange={(e) => setFilters((f) => ({ ...f, fromDate: e.target.value }))}
-          title="Từ ngày bắt đầu"
-          className="h-9 px-3 text-sm border border-[#E2E8F0] rounded-[8px]"
-        />
-        <input
-          type="date"
-          value={filters.toDate}
-          onChange={(e) => setFilters((f) => ({ ...f, toDate: e.target.value }))}
-          title="Đến ngày kết thúc"
-          className="h-9 px-3 text-sm border border-[#E2E8F0] rounded-[8px]"
-        />
+        <div className="flex flex-wrap items-center gap-2 text-xs text-[#475569]">
+          <span className="font-medium whitespace-nowrap">Từ</span>
+          <input
+            type="date"
+            value={filters.fromDate}
+            onChange={(e) => setFilters((f) => ({ ...f, fromDate: e.target.value }))}
+            title="Từ ngày bắt đầu"
+            className="h-9 px-3 text-sm text-[#0F172A] border border-[#E2E8F0] rounded-[8px]"
+          />
+          <span className="font-medium whitespace-nowrap">đến</span>
+          <input
+            type="date"
+            value={filters.toDate}
+            onChange={(e) => setFilters((f) => ({ ...f, toDate: e.target.value }))}
+            title="Đến ngày kết thúc"
+            className="h-9 px-3 text-sm text-[#0F172A] border border-[#E2E8F0] rounded-[8px]"
+          />
+        </div>
         <button
           type="button"
           onClick={() => setFilters({ keyword: '', status: '', fromDate: '', toDate: '' })}

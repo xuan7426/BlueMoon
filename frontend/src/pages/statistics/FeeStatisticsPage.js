@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Clock, TrendingUp, Wallet } from 'lucide-react';
 import { searchStatsService } from '../../services/searchStatsService';
+import { useFeePeriods } from '../../hooks/useFeePeriods';
 import { formatVND } from '../../utils/formatters';
 import StateContainer from '../../components/common/StateContainer';
 
 export default function FeeStatisticsPage() {
+  const { periodOptions } = useFeePeriods();
   const [filters, setFilters] = useState({
     period: '',
     categoryType: '',
@@ -69,7 +71,7 @@ export default function FeeStatisticsPage() {
         <div>
           <h1 className="text-2xl font-semibold text-[#0F172A] tracking-tight">Thống kê tình hình thu phí</h1>
           <p className="text-sm text-[#64748B] mt-0.5">
-            Báo cáo tổng quan công nợ, tiến độ thu theo kỳ, cơ cấu trạng thái và xu hướng thu phí (UC34)
+            Báo cáo tổng quan công nợ, tiến độ thu theo kỳ, cơ cấu trạng thái và xu hướng thu phí
           </p>
         </div>
 
@@ -80,8 +82,11 @@ export default function FeeStatisticsPage() {
             className="h-9 px-3 text-xs font-medium bg-white border border-[#E2E8F0] rounded-[8px]"
           >
             <option value="">Tất cả kỳ thu</option>
-            <option value="12/2026">Kỳ 12/2026</option>
-            <option value="11/2026">Kỳ 11/2026</option>
+            {periodOptions.map((m) => (
+              <option key={m} value={m}>
+                Kỳ {m}
+              </option>
+            ))}
           </select>
           <select
             value={filters.categoryType}

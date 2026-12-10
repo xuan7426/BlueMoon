@@ -3,11 +3,14 @@ import { Check, Eye, Lock, Pencil, Plus, Search, Sparkles } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { serviceFeeService } from '../../services/serviceFeeService';
 import { vehicleParkingService } from '../../services/vehicleParkingService';
+import { useFeePeriods } from '../../hooks/useFeePeriods';
 import { formatDateTime, formatVND, SERVICE_TYPE_LABELS } from '../../utils/formatters';
 import StatusBadge from '../../components/common/StatusBadge';
 import Pagination from '../../components/common/Pagination';
 import StateContainer from '../../components/common/StateContainer';
 import Modal from '../../components/common/Modal';
+
+const PAGE_SIZE = 5;
 
 const EMPTY_NOTICE = {
   apartmentCode: 'A101',
@@ -24,6 +27,7 @@ const EMPTY_NOTICE = {
 
 export default function ServiceFeesPage() {
   const { showToast, currentUser } = useApp();
+  const { periodOptions } = useFeePeriods();
   const [activeTab, setActiveTab] = useState('tracking'); // 'tracking' (UC32) | 'notices' (UC30) | 'generate' (UC31)
   const [apartments, setApartments] = useState([]);
 
@@ -42,14 +46,14 @@ export default function ServiceFeesPage() {
     collectionRate: 0,
   });
   const [detailRows, setDetailRows] = useState([]);
-  const [trackPagination, setTrackPagination] = useState({ page: 0, size: 8, totalElements: 0, totalPages: 1 });
+  const [trackPagination, setTrackPagination] = useState({ page: 0, size: PAGE_SIZE, totalElements: 0, totalPages: 1 });
   const [loadingTrack, setLoadingTrack] = useState(true);
   const [errorTrack, setErrorTrack] = useState(null);
 
   // UC30 Notices
   const [noticeFilters, setNoticeFilters] = useState({ keyword: '', period: '', serviceType: '', page: 0 });
   const [notices, setNotices] = useState([]);
-  const [noticePagination, setNoticePagination] = useState({ page: 0, size: 8, totalElements: 0, totalPages: 1 });
+  const [noticePagination, setNoticePagination] = useState({ page: 0, size: PAGE_SIZE, totalElements: 0, totalPages: 1 });
   const [loadingNotices, setLoadingNotices] = useState(true);
   const [noticeModalOpen, setNoticeModalOpen] = useState(false);
   const [editingNotice, setEditingNotice] = useState(null);
@@ -61,6 +65,8 @@ export default function ServiceFeesPage() {
   const [genForm, setGenForm] = useState({ period: '12/2026', serviceType: '', apartmentCode: '' });
   const [previewData, setPreviewData] = useState(null);
   const [generatedList, setGeneratedList] = useState([]);
+  const [genPagination, setGenPagination] = useState({ page: 0, size: PAGE_SIZE, totalElements: 0, totalPages: 1 });
+  const [genPage, setGenPage] = useState(0);
   const [loadingGen, setLoadingGen] = useState(false);
 
   useEffect(() => {
@@ -78,13 +84,13 @@ export default function ServiceFeesPage() {
           period: trackFilters.period,
           serviceType: trackFilters.serviceType,
         }),
-        serviceFeeService.getServiceFeeDetails({ ...trackFilters, size: 8 }),
+        serviceFeeService.getServiceFeeDetails({ ...trackFilters, size: PAGE_SIZE }),
       ]);
       setSummary(sumRes);
       setDetailRows(detRes.content || []);
       setTrackPagination({
         page: detRes.page || 0,
-        size: detRes.size || 8,
+        size: detRes.size || PAGE_SIZE,
         totalElements: detRes.totalElements || 0,
         totalPages: detRes.totalPages || 1,
       });
@@ -98,11 +104,11 @@ export default function ServiceFeesPage() {
   const loadNotices = useCallback(async () => {
     setLoadingNotices(true);
     try {
-      const res = await serviceFeeService.listNotices({ ...noticeFilters, size: 8 });
+      const res = await serviceFeeService.listNotices({ ...noticeFilters, size: PAGE_SIZE });
       setNotices(res.content || []);
       setNoticePagination({
         page: res.page || 0,
-        size: res.size || 8,
+        size: res.size || PAGE_SIZE,
         totalElements: res.totalElements || 0,
         totalPages: res.totalPages || 1,
       });
@@ -116,15 +122,20 @@ export default function ServiceFeesPage() {
   const loadGeneratedServiceFees = useCallback(async () => {
     try {
       const res = await serviceFeeService.listServiceFees({
-        period: genForm.period,
-        serviceType: genForm.serviceType,
-        size: 20,
+        page: genPage,
+        size: PAGE_SIZE,
       });
       setGeneratedList(res.content || []);
+      setGenPagination({
+        page: res.page || 0,
+        size: res.size || PAGE_SIZE,
+        totalElements: res.totalElements || 0,
+        totalPages: res.totalPages || 1,
+      });
     } catch {
       // ignore
     }
-  }, [genForm.period, genForm.serviceType]);
+  }, [genPage]);
 
   useEffect(() => {
     loadTracking();
@@ -203,12 +214,18 @@ export default function ServiceFeesPage() {
       if (editingNotice) {
         await serviceFeeService.updateNotice(editingNotice.id, { ...noticeForm, updatedBy: actorName });
         showToast(`Đã cập nhật thông báo ${editingNotice.id}!`);
+        setNoticeModalOpen(false);
+        loadNotices();
       } else {
         await serviceFeeService.createNotice({ ...noticeForm, updatedBy: actorName });
-        showToast('Đã lưu thông báo phí dịch vụ mới (UC30)!');
+        showToast('Đã lưu thông báo phí dịch vụ mới!');
+        setNoticeModalOpen(false);
+        if (noticeFilters.page !== 0) {
+          setNoticeFilters((f) => ({ ...f, page: 0 }));
+        } else {
+          loadNotices();
+        }
       }
-      setNoticeModalOpen(false);
-      loadNotices();
     } catch (err) {
       setNoticeError(err.message);
     }
@@ -219,7 +236,8 @@ export default function ServiceFeesPage() {
     try {
       const res = await serviceFeeService.previewServiceFees(genForm);
       setPreviewData(res);
-      showToast('Đã tính thử danh sách phí dịch vụ từ dữ liệu thông báo UC30.', 'info');
+      setGenPage(0);
+      showToast('Đã tính thử danh sách phí dịch vụ từ dữ liệu thông báo.', 'info');
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -233,6 +251,7 @@ export default function ServiceFeesPage() {
       const res = await serviceFeeService.generateServiceFees(genForm);
       showToast(`Đã lập thành công ${res.createdCount} khoản phí dịch vụ!`);
       setPreviewData(null);
+      setGenPage(0);
       await Promise.all([loadGeneratedServiceFees(), loadTracking()]);
     } catch (err) {
       showToast(err.message, 'error');
@@ -248,7 +267,7 @@ export default function ServiceFeesPage() {
         <div>
           <h1 className="text-2xl font-semibold text-[#0F172A] tracking-tight">Quản lý phí dịch vụ & Chỉ số</h1>
           <p className="text-sm text-[#64748B] mt-0.5">
-            Cập nhật thông báo điện/nước/dịch vụ, lập danh sách phải đóng và theo dõi tỷ lệ thu (UC30 – UC32)
+            Cập nhật thông báo điện/nước/dịch vụ, lập danh sách phải đóng và theo dõi tỷ lệ thu
           </p>
         </div>
 
@@ -260,7 +279,7 @@ export default function ServiceFeesPage() {
               activeTab === 'tracking' ? 'bg-[#0D9488] text-white' : 'text-[#64748B] hover:text-[#0F172A]'
             }`}
           >
-            Theo dõi thu (UC32)
+            Theo dõi thu
           </button>
           <button
             type="button"
@@ -269,7 +288,7 @@ export default function ServiceFeesPage() {
               activeTab === 'notices' ? 'bg-[#0D9488] text-white' : 'text-[#64748B] hover:text-[#0F172A]'
             }`}
           >
-            Thông báo & Chỉ số (UC30)
+            Thông báo & Chỉ số
           </button>
           <button
             type="button"
@@ -278,7 +297,7 @@ export default function ServiceFeesPage() {
               activeTab === 'generate' ? 'bg-[#0D9488] text-white' : 'text-[#64748B] hover:text-[#0F172A]'
             }`}
           >
-            Lập phí dịch vụ (UC31)
+            Lập phí dịch vụ
           </button>
         </div>
       </div>
@@ -334,8 +353,11 @@ export default function ServiceFeesPage() {
               className="h-9 px-3 text-sm bg-white border border-[#E2E8F0] rounded-[8px]"
             >
               <option value="">Tất cả kỳ thu</option>
-              <option value="12/2026">12/2026</option>
-              <option value="11/2026">11/2026</option>
+              {periodOptions.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
             </select>
             <select
               value={trackFilters.serviceType}
@@ -358,6 +380,15 @@ export default function ServiceFeesPage() {
               <option value="PARTIALLY_PAID">PARTIALLY_PAID</option>
               <option value="UNPAID">UNPAID</option>
             </select>
+            <button
+              type="button"
+              onClick={() =>
+                setTrackFilters({ period: '', serviceType: '', status: '', keyword: '', page: 0 })
+              }
+              className="h-9 px-3.5 text-sm font-medium text-[#475569] bg-white border border-[#E2E8F0] hover:bg-slate-50 rounded-[8px] transition"
+            >
+              Đặt lại
+            </button>
           </div>
 
           <StateContainer
@@ -437,8 +468,11 @@ export default function ServiceFeesPage() {
                 className="h-9 px-3 text-sm bg-white border border-[#E2E8F0] rounded-[8px]"
               >
                 <option value="">Tất cả kỳ áp dụng</option>
-                <option value="12/2026">12/2026</option>
-                <option value="11/2026">11/2026</option>
+                {periodOptions.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
               </select>
               <select
                 value={noticeFilters.serviceType}
@@ -451,6 +485,13 @@ export default function ServiceFeesPage() {
                 <option value="INTERNET">Internet / Truyền hình</option>
                 <option value="CLEANING">Vệ sinh / Khác</option>
               </select>
+              <button
+                type="button"
+                onClick={() => setNoticeFilters({ keyword: '', period: '', serviceType: '', page: 0 })}
+                className="h-9 px-3.5 text-sm font-medium text-[#475569] bg-white border border-[#E2E8F0] hover:bg-slate-50 rounded-[8px] transition"
+              >
+                Đặt lại
+              </button>
             </div>
             <button
               type="button"
@@ -550,7 +591,7 @@ export default function ServiceFeesPage() {
         <div className="space-y-6">
           <div className="bg-white border border-[#CCFBF1] rounded-[12px] p-6 space-y-4">
             <div className="text-sm font-semibold text-[#0D9488]">
-              Lập danh sách phí dịch vụ từ thông báo nhà cung cấp (UC31)
+              Lập danh sách phí dịch vụ từ thông báo nhà cung cấp
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
@@ -560,11 +601,15 @@ export default function ServiceFeesPage() {
                   onChange={(e) => {
                     setGenForm((g) => ({ ...g, period: e.target.value }));
                     setPreviewData(null);
+                    setGenPage(0);
                   }}
                   className="w-full h-10 px-3 text-sm bg-white border border-[#E2E8F0] rounded-[8px]"
                 >
-                  <option value="12/2026">12/2026</option>
-                  <option value="01/2027">01/2027</option>
+                  {periodOptions.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div>
@@ -630,7 +675,7 @@ export default function ServiceFeesPage() {
               <span className="text-sm font-semibold text-[#0F172A]">
                 {previewData
                   ? `Kết quả tính thử phí dịch vụ (${previewData.totalNew} thông báo mới • ${formatVND(previewData.totalAmount)})`
-                  : `Danh sách phí dịch vụ đã lập — Kỳ ${genForm.period}`}
+                  : 'Bảng tổng danh sách phí dịch vụ đã lập'}
               </span>
             </div>
             <div className="overflow-x-auto">
@@ -648,7 +693,10 @@ export default function ServiceFeesPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F1F5F9]">
-                  {(previewData ? previewData.items : generatedList).map((item) => (
+                  {(previewData
+                    ? previewData.items.slice(genPage * PAGE_SIZE, (genPage + 1) * PAGE_SIZE)
+                    : generatedList
+                  ).map((item) => (
                     <tr
                       key={item.id || item.noticeId}
                       className={`hover:bg-[#F0FDFA]/50 ${item.isDuplicate ? 'opacity-50 bg-slate-50' : ''}`}
@@ -680,6 +728,17 @@ export default function ServiceFeesPage() {
                 </tbody>
               </table>
             </div>
+            <Pagination
+              page={genPage}
+              size={PAGE_SIZE}
+              totalElements={previewData ? previewData.items.length : genPagination.totalElements}
+              totalPages={
+                previewData
+                  ? Math.max(1, Math.ceil(previewData.items.length / PAGE_SIZE))
+                  : genPagination.totalPages
+              }
+              onPageChange={(p) => setGenPage(p)}
+            />
           </div>
         </div>
       )}
@@ -687,7 +746,7 @@ export default function ServiceFeesPage() {
       {/* Modal Create/Edit Notice (UC30) */}
       <Modal
         open={noticeModalOpen}
-        title={editingNotice ? `Chỉnh sửa thông báo ${editingNotice.id}` : 'Nhập thông báo / chỉ số phí dịch vụ (UC30)'}
+        title={editingNotice ? `Chỉnh sửa thông báo ${editingNotice.id}` : 'Nhập thông báo / chỉ số phí dịch vụ'}
         maxWidth="max-w-[540px]"
         onClose={() => setNoticeModalOpen(false)}
       >
@@ -733,8 +792,11 @@ export default function ServiceFeesPage() {
                 onChange={(e) => setNoticeForm((f) => ({ ...f, period: e.target.value }))}
                 className="w-full h-9 px-3 text-sm bg-white border border-[#E2E8F0] rounded-[8px]"
               >
-                <option value="12/2026">12/2026</option>
-                <option value="01/2027">01/2027</option>
+                {periodOptions.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
               </select>
             </div>
             <div>

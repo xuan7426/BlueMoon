@@ -127,6 +127,9 @@ export const vehicleParkingService = {
     await delay(280);
     const db = getMockDb();
     const { period, apartmentCode = '', vehicleType = '', customRates = {} } = payload;
+    const today = new Date().toISOString().slice(0, 10);
+    const periodObj = db.feePeriods.find((p) => p.month === period || p.name === period);
+    const canReapply = Boolean(periodObj && periodObj.startDate && today < periodObj.startDate);
 
     const rates = {
       BIKE: Number(customRates.BIKE ?? VEHICLE_DEFAULT_RATES.BIKE),
@@ -143,9 +146,11 @@ export const vehicleParkingService = {
 
     const items = activeVehicles.map((v) => {
       const unitPrice = rates[v.vehicleType] ?? 0;
-      const isDuplicate = db.parkingFees.some(
+      const existing = db.parkingFees.find(
         (pf) => pf.vehicleId === v.id && pf.period === period
       );
+      const isDuplicate = Boolean(existing) && !canReapply;
+      const willUpdate = Boolean(existing) && canReapply;
       return {
         vehicleId: v.id,
         apartmentCode: v.apartmentCode,
@@ -154,16 +159,20 @@ export const vehicleParkingService = {
         unitPrice,
         period,
         amountDue: unitPrice,
-        status: 'UNPAID',
+        status: existing ? existing.status : 'UNPAID',
         isDuplicate,
+        willUpdate,
       };
     });
 
+    const applicableItems = items.filter((i) => !i.isDuplicate);
     return {
       period,
+      periodStartDate: periodObj?.startDate || null,
+      canReapply,
       items,
-      totalNew: items.filter((i) => !i.isDuplicate).length,
-      totalAmount: items.filter((i) => !i.isDuplicate).reduce((s, i) => s + i.amountDue, 0),
+      totalNew: applicableItems.length,
+      totalAmount: applicableItems.reduce((s, i) => s + i.amountDue, 0),
     };
   },
 
@@ -178,29 +187,66 @@ export const vehicleParkingService = {
     await delay(280);
     const preview = await this.previewParkingFees(payload);
     const db = getMockDb();
-    const newItems = preview.items
-      .filter((i) => !i.isDuplicate)
-      .map((i, idx) => ({
-        id: `PF-${Date.now().toString().slice(-4)}${idx}`,
-        vehicleId: i.vehicleId,
-        apartmentCode: i.apartmentCode,
-        licensePlate: i.licensePlate,
-        vehicleType: i.vehicleType,
-        period: i.period,
-        unitPrice: i.unitPrice,
-        amountDue: i.amountDue,
-        amountPaid: 0,
-        remainingAmount: i.amountDue,
-        status: 'UNPAID',
-      }));
 
-    if (!newItems.length) {
+    let createdCount = 0;
+    let updatedCount = 0;
+    const processedItems = [];
+    const newItems = [];
+
+    preview.items.forEach((item, idx) => {
+      if (item.isDuplicate) return;
+
+      const existingIdx = db.parkingFees.findIndex(
+        (pf) => pf.vehicleId === item.vehicleId && pf.period === item.period
+      );
+
+      if (existingIdx !== -1 && preview.canReapply) {
+        const cur = db.parkingFees[existingIdx];
+        const newRemaining = Math.max(0, item.amountDue - cur.amountPaid);
+        const newStatus =
+          newRemaining <= 0 ? 'PAID' : cur.amountPaid > 0 ? 'PARTIALLY_PAID' : 'UNPAID';
+        const updatedRecord = {
+          ...cur,
+          apartmentCode: item.apartmentCode,
+          licensePlate: item.licensePlate,
+          vehicleType: item.vehicleType,
+          unitPrice: item.unitPrice,
+          amountDue: item.amountDue,
+          remainingAmount: newRemaining,
+          status: newStatus,
+        };
+        db.parkingFees[existingIdx] = updatedRecord;
+        updatedCount += 1;
+        processedItems.push(updatedRecord);
+      } else if (existingIdx === -1) {
+        const createdRecord = {
+          id: `PF-${Date.now().toString().slice(-4)}${idx}`,
+          vehicleId: item.vehicleId,
+          apartmentCode: item.apartmentCode,
+          licensePlate: item.licensePlate,
+          vehicleType: item.vehicleType,
+          period: item.period,
+          unitPrice: item.unitPrice,
+          amountDue: item.amountDue,
+          amountPaid: 0,
+          remainingAmount: item.amountDue,
+          status: 'UNPAID',
+        };
+        newItems.push(createdRecord);
+        createdCount += 1;
+        processedItems.push(createdRecord);
+      }
+    });
+
+    if (createdCount === 0 && updatedCount === 0) {
       throw new ApiError(409, `Phí gửi xe cho kỳ ${payload.period} của các phương tiện này đã được lập trước đó.`);
     }
 
-    db.parkingFees.unshift(...newItems);
+    if (newItems.length > 0) {
+      db.parkingFees.unshift(...newItems);
+    }
     saveMockDb(db);
-    return { createdCount: newItems.length, items: newItems };
+    return { createdCount, updatedCount, items: processedItems };
   },
 
   // UC28: GET /parking-fees

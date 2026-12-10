@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Eye, Receipt, Search } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { paymentService } from '../../services/paymentService';
+import { useFeePeriods } from '../../hooks/useFeePeriods';
 import { formatDateTime, formatVND, PAYMENT_METHOD_LABELS } from '../../utils/formatters';
 import StatusBadge from '../../components/common/StatusBadge';
 import Pagination from '../../components/common/Pagination';
@@ -10,9 +11,12 @@ import StateContainer from '../../components/common/StateContainer';
 import Modal from '../../components/common/Modal';
 import ReceiptModal from '../../components/common/ReceiptModal';
 
+const PAGE_SIZE = 5;
+
 export default function PaymentHistoryPage() {
   const { showToast } = useApp();
   const [searchParams] = useSearchParams();
+  const { periodOptions } = useFeePeriods();
 
   const [filters, setFilters] = useState({
     apartmentCode: '',
@@ -20,14 +24,13 @@ export default function PaymentHistoryPage() {
     feeName: '',
     periodName: '',
     paymentMethod: '',
-    fromDate: '',
-    toDate: '',
+    paymentDate: '',
     status: '',
     page: 0,
   });
 
   const [payments, setPayments] = useState([]);
-  const [pagination, setPagination] = useState({ page: 0, size: 8, totalElements: 0, totalPages: 1 });
+  const [pagination, setPagination] = useState({ page: 0, size: PAGE_SIZE, totalElements: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -38,11 +41,11 @@ export default function PaymentHistoryPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await paymentService.listPayments({ ...filters, size: 8 });
+      const res = await paymentService.listPayments({ ...filters, size: PAGE_SIZE });
       setPayments(res.content || []);
       setPagination({
         page: res.page || 0,
-        size: res.size || 8,
+        size: res.size || PAGE_SIZE,
         totalElements: res.totalElements || 0,
         totalPages: res.totalPages || 1,
       });
@@ -82,8 +85,7 @@ export default function PaymentHistoryPage() {
       feeName: '',
       periodName: '',
       paymentMethod: '',
-      fromDate: '',
-      toDate: '',
+      paymentDate: '',
       status: '',
       page: 0,
     });
@@ -93,7 +95,7 @@ export default function PaymentHistoryPage() {
       <div>
         <h1 className="text-2xl font-semibold text-[#0F172A] tracking-tight">Tra cứu lịch sử thu phí</h1>
         <p className="text-sm text-[#64748B] mt-0.5">
-          Tra cứu giao dịch thanh toán, đối chiếu mã giao dịch ngân hàng và xem lại biên lai điện tử (UC25)
+          Tra cứu giao dịch thanh toán, đối chiếu mã giao dịch ngân hàng và xem lại biên lai điện tử
         </p>
       </div>
 
@@ -138,21 +140,17 @@ export default function PaymentHistoryPage() {
           className="h-9 px-3 text-sm border border-[#E2E8F0] rounded-[8px] bg-white focus:outline-none focus:border-[#0D9488]"
         >
           <option value="">Tất cả kỳ thu</option>
-          <option value="12/2026">12/2026</option>
-          <option value="11/2026">11/2026</option>
+          {periodOptions.map((m) => (
+            <option key={m} value={m}>
+              {m}
+            </option>
+          ))}
         </select>
         <input
           type="date"
-          value={filters.fromDate}
-          onChange={(e) => setFilters((f) => ({ ...f, fromDate: e.target.value, page: 0 }))}
-          title="Từ ngày"
-          className="h-9 px-3 text-sm border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:border-[#0D9488]"
-        />
-        <input
-          type="date"
-          value={filters.toDate}
-          onChange={(e) => setFilters((f) => ({ ...f, toDate: e.target.value, page: 0 }))}
-          title="Đến ngày"
+          value={filters.paymentDate}
+          onChange={(e) => setFilters((f) => ({ ...f, paymentDate: e.target.value, page: 0 }))}
+          title="Ngày thanh toán"
           className="h-9 px-3 text-sm border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:border-[#0D9488]"
         />
         <button
