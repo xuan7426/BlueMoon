@@ -1408,3 +1408,148 @@ lên GitHub.
 4. Khi tiếp tục, kiểm tra source code mới nhất trong repository trước
    khi chỉnh sửa.
 5. Không ghi mật khẩu PostgreSQL hoặc secret thật vào README/Git.
+
+------------------------------------------------------------------------
+
+## 19. Cập nhật tiến độ thực tế ngày 10/12/2026
+
+> Phần này cập nhật trạng thái sau khi triển khai PostgreSQL và Flyway.
+> Các quyết định và trạng thái trong phần này mới hơn những nội dung
+> ghi ngày 09/12/2026. Khi có mâu thuẫn, ưu tiên phần 19 và các quyết
+> định mới nhất được xác nhận trong hội thoại.
+
+### 19.1. Các quyết định công nghệ đã cập nhật
+
+- [x] Database sử dụng **PostgreSQL 17.12**, thay cho MySQL được ghi
+  trong các phần tài liệu cũ.
+- [x] Backend sử dụng Java 17, Gradle Wrapper 9.9.3 và Spring Boot 4.2.0.
+- [x] PostgreSQL JDBC Driver được cấu hình trong Gradle.
+- [x] Flyway được dùng để quản lý schema; không dùng Hibernate
+  `ddl-auto: update`.
+- [x] `spring.jpa.hibernate.ddl-auto` giữ giá trị `none`.
+- [x] Cơ chế Admin gồm một `ADMIN_ROOT` tối đa và nhiều tài khoản
+  `ADMIN` thông thường.
+- [x] Phạm vi v1.0 không bao gồm quản lý phương tiện và các khoản phí
+  phương tiện/điện/nước/Internet thuộc định hướng v2.0.
+
+### 19.2. Backend foundation đã triển khai và xác minh
+
+- [x] Gradle project và Gradle Wrapper.
+- [x] Spring Boot application entry point (`DemoApplication.java`).
+- [x] Cấu hình `application.yml` với datasource PostgreSQL, biến môi
+  trường `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, server port và profile.
+- [x] Cấu hình profile `dev` trong `application-dev.yml`.
+- [x] Cấu hình PostgreSQL database `bluemoon` trên localhost:5432.
+- [x] Cài đặt PostgreSQL extension và tạo connection profile trong VS Code.
+- [x] Kết nối từ ứng dụng Spring Boot tới PostgreSQL 17.12 đã được log
+  Hikari xác nhận.
+- [x] Thêm `spring-boot-starter-flyway`.
+- [x] Thêm `flyway-core` và `flyway-database-postgresql`.
+- [x] Cấu hình Flyway bật và tìm migration tại
+  `classpath:db/migration`.
+- [x] `./gradlew clean build` (Windows: `gradlew.bat clean build`)
+  chạy thành công sau khi bổ sung Flyway starter.
+- [x] `bootRun` khởi động thành công; Tomcat chạy cổng 8080.
+- [x] Flyway xác nhận đã validate 3 migrations và schema version hiện
+  tại là 3; log ghi `Schema "public" is up to date`.
+- [x] Đã kiểm tra PostgreSQL và xác nhận 6 bảng nghiệp vụ cùng
+  `flyway_schema_history` tồn tại trong schema `public`.
+- [x] Đã xác nhận các migration V1, V2, V3 có `success = true`.
+
+### 19.3. Migration đã triển khai
+
+Thư mục: `src/main/resources/db/migration/`
+
+- [x] `V1__create_admin_user.sql`: tạo `tai_khoan_admin`, unique
+  username/email và ràng buộc chỉ có tối đa một `ADMIN_ROOT`.
+- [x] `V2__create_apartment_resident.sql`: tạo `can_ho`, `cu_dan`,
+  `cu_dan_can_ho`; có liên kết lịch sử cư trú và ràng buộc chủ hộ hiện tại.
+- [x] `V3__create_resident_records.sql`: tạo `bien_dong_nhan_khau` và
+  `tam_tru_tam_vang` cùng khóa ngoại và index tra cứu.
+
+Các bảng nghiệp vụ đã xác minh:
+
+1. `tai_khoan_admin`
+2. `can_ho`
+3. `cu_dan`
+4. `cu_dan_can_ho`
+5. `bien_dong_nhan_khau`
+6. `tam_tru_tam_vang`
+
+Bảng quản lý migration: `flyway_schema_history`.
+
+**Chưa triển khai:** migration V4 trở đi cho Fee, Receivable, Payment,
+Receipt và Contribution. Không đánh dấu các module này hoàn thành chỉ
+vì đã có kế hoạch trong Flowcode.
+
+### 19.4. Những phần Java nghiệp vụ chưa triển khai
+
+Tại lần kiểm tra source gần nhất ngày 10/12/2026, cây thư mục
+`src/main/java` chỉ có `com/example/demo/DemoApplication.java`.
+
+- [ ] Chuẩn hóa package gốc (đang là `com.example.demo`; Flowcode đề
+  xuất `com.bluemoon`). Chưa đổi package.
+- [ ] Common response và pagination response.
+- [ ] Exception classes và Global Exception Handler.
+- [ ] Validation dùng chung.
+- [ ] Entity và Enum cho các bảng V1–V3.
+- [ ] Repository cho các Entity.
+- [ ] Service và Controller nghiệp vụ.
+- [ ] Auth, password hashing, JWT và Security riêng cho BlueMoon.
+- [ ] CRUD Apartment và Resident.
+- [ ] ResidentRecord và ResidenceRegistration.
+- [ ] Fee, FeePeriod, Receivable, Payment, Receipt, Contribution.
+- [ ] Search và Statistics.
+- [ ] Unit test nghiệp vụ và Integration test.
+- [ ] API Contract và kiểm thử tích hợp với Frontend.
+
+Spring Security hiện vẫn hiển thị generated development password trong
+log. Đây là cấu hình mặc định/dev, **không phải** cơ chế đăng nhập Admin
+hoàn chỉnh của BlueMoon. Chưa tạo tài khoản Admin thật và chưa xác minh
+JWT authentication.
+
+### 19.5. Đối chiếu thứ tự công việc Flowcode
+
+**Dev 1 – Core**
+
+- [x] Chuẩn hóa Gradle/Spring Boot ở mức nền tảng.
+- [x] Cấu hình PostgreSQL và Flyway, triển khai V1–V3.
+- [ ] Common response, exception, validation.
+- [ ] Auth/Security theo cơ chế Admin đã chốt.
+- [ ] Apartment và Resident API.
+- [ ] ResidentRecord và ResidenceRegistration API.
+
+**Dev 2 – Business**
+
+- [ ] FeeType, FeePrice, FeePeriod.
+- [ ] Receivable và tính phí.
+- [ ] Payment/transaction và điều chỉnh giao dịch.
+- [ ] Receipt và Contribution.
+- [ ] Statistics và Search.
+
+**Cả hai**
+
+- [ ] Hoàn thiện ERD/Data Dictionary và thống nhất schema nghiệp vụ
+  còn lại.
+- [ ] Chốt API Contract.
+- [ ] Tích hợp module, kiểm thử theo Use Case và rà soát bảo mật.
+- [ ] Hoàn thiện Swagger, README và hướng dẫn triển khai.
+
+### 19.6. Việc tiếp theo – đề xuất theo Flowcode
+
+1. Thống nhất package gốc trước khi tạo thêm nhiều class. Flowcode
+   đang đề xuất `com.bluemoon`, source hiện tại là `com.example.demo`.
+2. Tạo nhóm Common: `ApiResponse`, `PageResponse`, exception,
+   `GlobalExceptionHandler` và validation.
+3. Tạo Entity/Enum/Repository cho các bảng V1–V3, đối chiếu chính xác
+   tên cột và kiểu dữ liệu PostgreSQL.
+4. Triển khai Auth/Security: password hashing, đăng nhập, JWT và
+   phân quyền `ADMIN_ROOT`/`ADMIN`.
+5. Triển khai Apartment, Resident, ResidentRecord và
+   ResidenceRegistration theo phân công Dev 1.
+6. Dev 2 tiếp tục các module Business sau khi schema và API contract
+   liên quan đã được thống nhất.
+
+**Nguyên tắc cập nhật:** chỉ đánh dấu hoàn thành khi có bằng chứng từ
+source code, lệnh build/test hoặc kết quả chạy thực tế. Migration đã
+chạy thành công không đồng nghĩa với API/CRUD nghiệp vụ đã hoàn thành.
