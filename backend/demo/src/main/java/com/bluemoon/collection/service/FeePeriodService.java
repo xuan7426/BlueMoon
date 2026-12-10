@@ -50,6 +50,7 @@ public class FeePeriodService {
         period.setStartDate(request.startDate());
         period.setEndDate(request.endDate());
         period.setPeriodType(request.periodType());
+        period.setSuggestedAmount(request.periodType() == FeePeriodType.VAN_DONG ? request.suggestedAmount() : null);
         period.setStatus("MOI_TAO");
 
         return map(repository.save(period));
@@ -99,6 +100,16 @@ public class FeePeriodService {
         }
 
         FeePeriod period = get(id);
+        String current = period.getStatus();
+        boolean allowed = current.equals(status)
+                || ("MOI_TAO".equals(current) && "DANG_THU".equals(status))
+                || ("DANG_THU".equals(current) && "DA_DONG".equals(status));
+        if (!allowed) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Không thể chuyển trạng thái kỳ thu từ " + current + " sang " + status
+            );
+        }
         period.setStatus(status);
         return map(repository.save(period));
     }
@@ -135,7 +146,8 @@ public class FeePeriodService {
                 period.getStartDate(),
                 period.getEndDate(),
                 period.getPeriodType(),
-                period.getStatus()
+                period.getStatus(),
+                period.getSuggestedAmount()
         );
     }
 }

@@ -382,68 +382,61 @@ dự án. BlueMoon sử dụng Java Spring Boot, ReactJS và MySQL.
 
 ------------------------------------------------------------------------
 
-## 5. Trạng thái source code hiện tại
+## 5. Trạng thái source code
 
-### 5.1. Source snapshot đã được cung cấp
+### 5.1. Lịch sử source skeleton ban đầu
 
-Trong ZIP `KTPM_project.zip`, repository có cấu trúc chính:
+Phần mô tả source skeleton trong các bản README trước đây là ảnh chụp
+ban đầu của repository, không còn phản ánh source ZIP mới nhất. Ở
+snapshot ban đầu, Backend chỉ có project Spring Boot tối thiểu với
+`DemoApplication.java`, `application.properties` và test mặc định.
 
-``` text
-KTPM_project/
-├── De tai bai tap lon (2).pdf
-├── Tai lieu bai tap.pdf
-├── bluemoon_v2.txt
-├── BlueMoon_UML_Drawio.drawio
-└── BlueMoon/
-    ├── README.md
-    ├── .gitignore
-    ├── backend/
-    │   └── demo/
-    │       ├── build.gradle
-    │       ├── settings.gradle
-    │       ├── gradlew
-    │       ├── gradlew.bat
-    │       ├── gradle/wrapper/
-    │       └── src/
-    │           ├── main/
-    │           │   ├── java/com/example/demo/
-    │           │   │   └── DemoApplication.java
-    │           │   └── resources/
-    │           │       └── application.properties
-    │           └── test/java/com/example/demo/
-    │               └── DemoApplicationTests.java
-    └── frontend/
-        └── src/
-            ├── App.js
-            ├── index.js
-            └── routes.js
+### 5.2. Trạng thái source mới nhất trong ZIP được đối chiếu
+
+Snapshot mới nhất được kiểm tra trong lần cập nhật README này có cấu trúc:
+
+```text
+backend/
+└── demo/
+    └── src/
+        ├── main/
+        │   ├── java/com/bluemoon/
+        │   └── resources/
+        │       ├── application.yml
+        │       ├── application-dev.yml
+        │       └── db/migration/
+        │           ├── V1__create_admin_user.sql
+        │           ├── V2__create_apartment_resident.sql
+        │           ├── V3__create_resident_records.sql
+        │           └── V4__create_fee_and_collection_period.sql
+        └── test/
+            └── java/com/bluemoon/
 ```
 
-Frontend trong ZIP mới có các file placeholder; Frontend do thành viên
-khác phụ trách và nằm ngoài phạm vi hai Backend Developer.
+Quy ước package Java đã được thống nhất với Dev 1:
 
-### 5.2. Backend hiện có gì?
+- Tất cả Java source production nằm dưới `src/main/java/com/bluemoon/`.
+- Tất cả Java test nằm dưới `src/test/java/com/bluemoon/`.
+- Base package là `com.bluemoon`.
+- Không tạo mới package `com.example.demo`.
+- Tên thư mục Gradle vẫn là `backend/demo/`; không cần đổi theo tên package.
 
-Trong snapshot: - Có Gradle Wrapper. - Có `build.gradle`,
-`settings.gradle`. - Có `DemoApplication.java` để khởi chạy Spring
-Boot. - Có `application.properties` với
-`spring.application.name=demo`. - Có test khởi tạo mặc định
-`DemoApplicationTests.java`. - `build.gradle` khai báo Java toolchain
-17. - Spring Boot plugin được khai báo phiên bản `4.2.0`. - Dependency
-hiện tại chỉ gồm Spring Boot Starter cơ bản và Spring Boot Test.
+Trong ZIP đã đối chiếu: có 100 file Java production và 8 file Java test.
+Các module production hiện có gồm `auth`, `user`, `apartment`, `resident`,
+`residentrecord`, `residenceregistration`, `fee`, `collection`,
+`security`, `config`, `common` và `dto`.
 
-### 5.3. Backend chưa có gì trong snapshot?
+### 5.3. Trạng thái triển khai cần phân biệt
 
-Chưa thấy triển khai thực tế: - REST Controller nghiệp vụ. - Service
-nghiệp vụ. - Entity/JPA mapping. - Repository. - Kết nối MySQL đã cấu
-hình. - Spring Security. - JWT. - Password hashing. - DTO
-Request/Response. - Validation. - Global Exception Handler. - Database
-migration. - Swagger/OpenAPI. - API nghiệp vụ. - Unit test nghiệp vụ. -
-Integration test nghiệp vụ.
-
-**Kết luận trạng thái code:** Backend mới ở mức project skeleton/khởi
-tạo. Không được báo cáo rằng các module Auth, User, Resident, Apartment,
-Fee, Payment hoặc Statistics đã code xong.
+- Đã có source cho các module Auth/User, Apartment, Resident,
+  ResidentRecord, ResidenceRegistration, FeeType/FeePrice và FeePeriod.
+- Đã có migration V1–V4 trong source.
+- Hai nhóm test Dev 2 (`FeeTypeServiceTest`, `FeePeriodServiceTest`)
+  có test case thực thi; các test scaffold Dev 1 vẫn có `@Disabled`.
+- Có source không đồng nghĩa API đã được kiểm thử, database đã migrate
+  trên máy phát triển hoặc toàn bộ ứng dụng đã build thành công.
+- Trạng thái build/test mới nhất chưa được xác nhận trong lần rà soát ZIP
+  này; xem mục 22 để biết giới hạn xác minh.
 
 ------------------------------------------------------------------------
 
@@ -1765,3 +1758,95 @@ Không tạo: `AdminProfileMapper` (gộp vào `AdminUserMapper`), `IdResponse`
 - [ ] `JWT_SECRET` (≥ 32 ký tự) là bắt buộc; thiếu thì ứng dụng không khởi động.
   `contextLoads()` vẫn cần PostgreSQL + `JWT_SECRET`.
 - [ ] `application-dev.yml` đang chứa mật khẩu rõ của tài khoản thử nghiệm: chỉ dùng dev, không dùng cho production.
+
+
+---
+
+## 22. Đối chiếu source ZIP mới nhất và cập nhật quy ước package – 11/12/2026
+
+> Đây là trạng thái mới nhất được xác nhận bằng cách đọc trực tiếp
+> `backend (2).zip` do người dùng cung cấp. Mục này ưu tiên hơn các
+> snapshot lịch sử ở mục 19–21 khi có thông tin mâu thuẫn. Việc kiểm tra
+> cấu trúc/source không thay thế cho chạy build, test hoặc kiểm thử API.
+
+### 22.1. Quy ước package đã thống nhất với Dev 1
+
+- [x] Thống nhất tất cả Java code đặt dưới package gốc `com.bluemoon`.
+- [x] Code production đặt trong `backend/demo/src/main/java/com/bluemoon/`.
+- [x] Code test đặt trong `backend/demo/src/test/java/com/bluemoon/`.
+- [x] Các file Java cũ của người dùng đã được chuyển vào cấu trúc
+  `com/bluemoon` theo thông tin người dùng xác nhận.
+- [x] ZIP được kiểm tra không còn file Java khai báo package
+  `com.example.demo`.
+- [x] Không cần đổi tên project Gradle/thư mục `backend/demo/`.
+
+Quy tắc cho mọi code mới:
+
+```text
+Production: src/main/java/com/bluemoon/<module>/
+Tests:      src/test/java/com/bluemoon/<module>/
+Base package: com.bluemoon
+```
+
+Không tạo package hoặc source Java mới dưới `com.example.demo`.
+
+### 22.2. Các module có trong source snapshot
+
+| Module/package | Thành phần đã thấy trong source |
+|---|---|
+| `auth` | AuthController, AuthService, AdminUser, AdminUserRepository, DTO, mapper |
+| `user` | AdminProfileController, AdminProfileService, DTO |
+| `apartment` | Controller, Entity, Repository, Service, Specification, DTO |
+| `resident` | Controller, Entity, Repository, Service, Mapper, Specification, DTO |
+| `residentrecord` | ResidentChange Controller/Entity/Repository/Service/Specification |
+| `residenceregistration` | ResidenceRecord Controller/Entity/Repository/Service/Specification |
+| `fee` | FeeType Controller/Entity/Repository/Service/Mapper, FeePrice, DTO |
+| `collection` | FeePeriod Controller/Entity/Repository/Service, DTO |
+| `security`, `config`, `common` | JWT/security, cấu hình, response, exception và tiện ích dùng chung |
+
+Trong ZIP có 100 file Java production và 8 file Java test.
+Không suy ra rằng mọi chức năng trong các module đã hoàn tất chỉ từ
+việc có file source.
+
+### 22.3. Migration trong ZIP
+
+Thư mục `src/main/resources/db/migration/` có:
+
+- `V1__create_admin_user.sql` – tài khoản Admin.
+- `V2__create_apartment_resident.sql` – căn hộ, cư dân và liên kết
+  cư dân–căn hộ có lịch sử.
+- `V3__create_resident_records.sql` – biến động nhân khẩu và hồ sơ
+  tạm trú/tạm vắng.
+- `V4__create_fee_and_collection_period.sql` – loại khoản thu, đơn giá
+  và kỳ/đợt thu; owner ghi trong migration là Dev 2.
+
+Các migration trong ZIP chứng minh file migration đã có trong source,
+không chứng minh V4 đã được áp dụng thành công lên database local.
+README Dev 2 ghi chi tiết phạm vi V4.
+
+### 22.4. Test files và giới hạn xác minh
+
+- Dev 2: `FeeTypeServiceTest` có 9 `@Test`; `FeePeriodServiceTest`
+  có 8 `@Test`; hai file không có `@Disabled`.
+- Dev 1: các test Auth, Apartment, Resident, ResidentChange,
+  ResidenceRecord và application context vẫn là scaffold có `@Disabled`.
+- ZIP không cung cấp kết quả chạy Gradle build/test trong lần rà soát này.
+  Vì vậy chưa đánh dấu `BUILD SUCCESSFUL`, `TEST PASSED` hoặc API verified.
+
+Lệnh kiểm tra đề xuất tại `backend/demo`:
+
+```powershell
+.\gradlew.bat clean test
+```
+
+Chỉ ghi nhận kết quả sau khi chạy thực tế trên working tree và database
+được cấu hình phù hợp.
+
+### 22.5. Điểm tiếp tục
+
+1. Giữ package gốc `com.bluemoon` thống nhất giữa hai Developer.
+2. Dev 1 và Dev 2 rà soát API Contract/ERD và trách nhiệm sở hữu module.
+3. Chạy `clean test`, xử lý lỗi thực tế và ghi kết quả mới vào README.
+4. Xác minh V4 trên database dev và kiểm thử API FeeType/FeePrice/FeePeriod.
+5. Chỉ triển khai Receivable, Payment, Receipt, Contribution và Statistics
+   sau khi các phụ thuộc nghiệp vụ/API đã được thống nhất.

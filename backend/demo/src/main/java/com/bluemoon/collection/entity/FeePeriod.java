@@ -1,9 +1,19 @@
 package com.bluemoon.collection.entity;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
+/** Maps only columns present in the existing V4 ky_thu table. */
 @Entity
 @Table(name = "ky_thu")
 public class FeePeriod {
@@ -29,6 +39,10 @@ public class FeePeriod {
     @Column(name = "loai_ky_thu", nullable = false, length = 20)
     private FeePeriodType periodType;
 
+    // V4 has no muc_de_xuat column. Retain the existing API field without querying a nonexistent column.
+    @Transient
+    private BigDecimal suggestedAmount;
+
     @Column(name = "trang_thai", nullable = false, length = 20)
     private String status;
 
@@ -44,6 +58,8 @@ public class FeePeriod {
     public void setEndDate(LocalDate endDate) { this.endDate = endDate; }
     public FeePeriodType getPeriodType() { return periodType; }
     public void setPeriodType(FeePeriodType periodType) { this.periodType = periodType; }
+    public BigDecimal getSuggestedAmount() { return suggestedAmount; }
+    public void setSuggestedAmount(BigDecimal suggestedAmount) { this.suggestedAmount = suggestedAmount; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
 }
