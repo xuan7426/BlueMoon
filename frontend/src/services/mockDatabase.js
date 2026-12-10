@@ -1,6 +1,12 @@
 const STORAGE_KEY = 'bluemoon_mock_db_v1';
 
 const createInitialState = () => ({
+  parkingRates: {
+    BIKE: 20000,
+    MOTORBIKE: 70000,
+    CAR: 1200000,
+  },
+
   apartments: [
     { id: 1, code: 'A101', name: 'Căn hộ A101', floor: 1, area: 85.5, type: '2 Phòng ngủ', ownerName: 'Lê Hoàng Nam', status: 'IN_USE' },
     { id: 2, code: 'A102', name: 'Căn hộ A102', floor: 1, area: 72.0, type: '2 Phòng ngủ', ownerName: 'Trần Minh Tuấn', status: 'IN_USE' },
@@ -51,7 +57,7 @@ const createInitialState = () => ({
       id: 'FEE-03',
       name: 'Phí gửi xe hàng tháng',
       category: 'Phí gửi xe',
-      description: 'Tính theo số lượng phương tiện đang hoạt động của căn hộ (Ô tô 1.200.000đ, Xe máy 70.000đ).',
+      description: 'Tính theo bảng giá gửi xe hàng tháng cho từng loại phương tiện đang hoạt động.',
       unitPrice: 70000,
       unit: 'phương tiện',
       calculationMethod: 'BY_VEHICLE',
@@ -59,6 +65,12 @@ const createInitialState = () => ({
       effectiveFrom: '2026-01-01',
       status: 'ACTIVE',
       hasFinancialRecords: true,
+      useParkingRates: true,
+      vehicleRates: {
+        BIKE: 20000,
+        MOTORBIKE: 70000,
+        CAR: 1200000,
+      },
     },
     {
       id: 'FEE-04',
@@ -764,6 +776,17 @@ export function getMockDb() {
     }
     if (!memoryCache) {
       memoryCache = createInitialState();
+    } else {
+      if (!memoryCache.parkingRates) {
+        memoryCache.parkingRates = { BIKE: 20000, MOTORBIKE: 70000, CAR: 1200000 };
+      }
+      if (Array.isArray(memoryCache.fees)) {
+        memoryCache.fees = memoryCache.fees.map((f) =>
+          f.category === 'Phí gửi xe' && f.calculationMethod === 'BY_VEHICLE' && !f.useParkingRates
+            ? { ...f, useParkingRates: true, vehicleRates: { ...memoryCache.parkingRates } }
+            : f
+        );
+      }
     }
   }
   return memoryCache;

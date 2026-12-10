@@ -5,6 +5,40 @@ import { VEHICLE_DEFAULT_RATES } from '../utils/formatters';
 const delay = (ms = 220) => new Promise((r) => setTimeout(r, ms));
 
 export const vehicleParkingService = {
+  async getParkingRates() {
+    if (!isMockMode()) {
+      try {
+        return await request('/parking-fees/rates');
+      } catch {
+        return { ...VEHICLE_DEFAULT_RATES };
+      }
+    }
+    const db = getMockDb();
+    return { ...(db.parkingRates || VEHICLE_DEFAULT_RATES) };
+  },
+
+  async saveParkingRates(rates) {
+    const normalized = {
+      BIKE: Number(rates?.BIKE ?? VEHICLE_DEFAULT_RATES.BIKE),
+      MOTORBIKE: Number(rates?.MOTORBIKE ?? VEHICLE_DEFAULT_RATES.MOTORBIKE),
+      CAR: Number(rates?.CAR ?? VEHICLE_DEFAULT_RATES.CAR),
+    };
+    if (!isMockMode()) {
+      window.dispatchEvent(new CustomEvent('bluemoon:parking-rates-changed'));
+      return normalized;
+    }
+    const db = getMockDb();
+    db.parkingRates = normalized;
+    db.fees = db.fees.map((f) =>
+      f.useParkingRates || (f.category === 'Phí gửi xe' && f.calculationMethod === 'BY_VEHICLE')
+        ? { ...f, vehicleRates: { ...normalized }, unitPrice: normalized.MOTORBIKE }
+        : f
+    );
+    saveMockDb(db);
+    window.dispatchEvent(new CustomEvent('bluemoon:parking-rates-changed'));
+    return normalized;
+  },
+
   async getApartmentsAndResidents() {
     if (!isMockMode()) {
       const [apts, res] = await Promise.all([request('/apartments?size=200'), request('/residents?size=200')]);
@@ -131,11 +165,20 @@ export const vehicleParkingService = {
     const periodObj = db.feePeriods.find((p) => p.month === period || p.name === period);
     const canReapply = Boolean(periodObj && periodObj.startDate && today < periodObj.startDate);
 
+    const fallbackRates = db.parkingRates || VEHICLE_DEFAULT_RATES;
     const rates = {
-      BIKE: Number(customRates.BIKE ?? VEHICLE_DEFAULT_RATES.BIKE),
-      MOTORBIKE: Number(customRates.MOTORBIKE ?? VEHICLE_DEFAULT_RATES.MOTORBIKE),
-      CAR: Number(customRates.CAR ?? VEHICLE_DEFAULT_RATES.CAR),
+      BIKE: Number(customRates.BIKE ?? fallbackRates.BIKE),
+      MOTORBIKE: Number(customRates.MOTORBIKE ?? fallbackRates.MOTORBIKE),
+      CAR: Number(customRates.CAR ?? fallbackRates.CAR),
     };
+    db.parkingRates = { ...rates };
+    db.fees = db.fees.map((f) =>
+      f.useParkingRates || (f.category === 'Phí gửi xe' && f.calculationMethod === 'BY_VEHICLE')
+        ? { ...f, vehicleRates: { ...rates }, unitPrice: rates.MOTORBIKE }
+        : f
+    );
+    saveMockDb(db);
+    window.dispatchEvent(new CustomEvent('bluemoon:parking-rates-changed'));
 
     const activeVehicles = db.vehicles.filter((v) => {
       const mActive = v.status === 'ACTIVE';

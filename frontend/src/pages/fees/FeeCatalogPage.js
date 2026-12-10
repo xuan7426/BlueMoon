@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Eye, Info, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { feeService } from '../../services/feeService';
+import { feeService, isParkingVehicleFee } from '../../services/feeService';
+import { vehicleParkingService } from '../../services/vehicleParkingService';
 import {
   BILLING_CYCLE_LABELS,
   CALCULATION_METHOD_LABELS,
   formatDate,
   formatVND,
+  VEHICLE_DEFAULT_RATES,
 } from '../../utils/formatters';
 import StatusBadge from '../../components/common/StatusBadge';
 import Pagination from '../../components/common/Pagination';
@@ -45,6 +47,21 @@ export default function FeeCatalogPage() {
 
   const [detailFee, setDetailFee] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [parkingRates, setParkingRates] = useState({ ...VEHICLE_DEFAULT_RATES });
+
+  const loadParkingRates = useCallback(async () => {
+    const rates = await vehicleParkingService.getParkingRates();
+    if (rates) setParkingRates(rates);
+  }, []);
+
+  useEffect(() => {
+    loadParkingRates();
+    const handler = () => {
+      loadParkingRates();
+    };
+    window.addEventListener('bluemoon:parking-rates-changed', handler);
+    return () => window.removeEventListener('bluemoon:parking-rates-changed', handler);
+  }, [loadParkingRates]);
 
   const loadFees = useCallback(async () => {
     setLoading(true);
@@ -116,36 +133,40 @@ export default function FeeCatalogPage() {
     }
   };
 
+  const isSpecialParking =
+    formData.category === 'Phí gửi xe' &&
+    (formData.calculationMethod === 'BY_VEHICLE' || /phương tiện|xe/i.test(formData.unit));
+
   const handleSubmitForm = async (e) => {
     e.preventDefault();
     setFormError('');
 
-    if (!formData.name.trim() || !formData.unit.trim() || formData.unitPrice === '') {
+    if (!formData.name.trim() || !formData.unit.trim() || (!isSpecialParking && formData.unitPrice === '')) {
       setFormError('Vui lòng nhập đầy đủ Tên khoản thu, Đơn giá và Đơn vị tính.');
       return;
     }
-    if (Number(formData.unitPrice) < 0) {
+    if (!isSpecialParking && Number(formData.unitPrice) < 0) {
       setFormError('Đơn giá không được âm.');
       return;
     }
 
+    const payload = {
+      ...formData,
+      name: formData.name.trim(),
+      unitPrice: isSpecialParking ? parkingRates.MOTORBIKE : Number(formData.unitPrice),
+      useParkingRates: isSpecialParking,
+      vehicleRates: isSpecialParking ? { ...parkingRates } : null,
+    };
+
     setSubmitting(true);
     try {
       if (editingFee) {
-        await feeService.updateFee(editingFee.id, {
-          ...formData,
-          name: formData.name.trim(),
-          unitPrice: Number(formData.unitPrice),
-        });
+        await feeService.updateFee(editingFee.id, payload);
         showToast(`Đã cập nhật khoản thu ${editingFee.id} thành công!`);
         setFormModalOpen(false);
         loadFees();
       } else {
-        await feeService.createFee({
-          ...formData,
-          name: formData.name.trim(),
-          unitPrice: Number(formData.unitPrice),
-        });
+        await feeService.createFee(payload);
         showToast('Đã tạo danh mục khoản thu mới thành công!');
         setFormModalOpen(false);
         if (filters.page !== 0) {
@@ -271,7 +292,18 @@ export default function FeeCatalogPage() {
                     <td className="py-3.5 px-4 font-medium text-[#0F172A]">{fee.name}</td>
                     <td className="py-3.5 px-4 text-[#475569]">{fee.category}</td>
                     <td className="py-3.5 px-4 text-right font-semibold tabular-nums text-[#0D9488]">
-                      {formatVND(fee.unitPrice)}
+                      {isParkingVehicleFee(fee) ? (
+                        <div className="text-right">
+                          <div>Theo từng loại xe</div>
+                          <div className="text-[11px] font-normal text-[#64748B]">
+                            Đạp {formatVND((fee.vehicleRates || parkingRates).BIKE)} • Máy{' '}
+                            {formatVND((fee.vehicleRates || parkingRates).MOTORBIKE)} • Ô tô{' '}
+                            {formatVND((fee.vehicleRates || parkingRates).CAR)}
+                          </div>
+                        </div>
+                      ) : (
+                        formatVND(fee.unitPrice)
+                      )}
                     </td>
                     <td className="py-3.5 px-4 text-[#475569]">{fee.unit}</td>
                     <td className="py-3.5 px-4">
@@ -395,22 +427,55 @@ export default function FeeCatalogPage() {
               </select>
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-[#0F172A] mb-1">
-                Đơn giá (VNĐ) <span className="text-[#DC2626]">*</span>
-              </label>
-              <input
-                type="number"
-                min="0"
-                required
-                value={formData.unitPrice}
-                onChange={(e) => setFormData((d) => ({ ...d, unitPrice: e.target.value }))}
-                placeholder="VD: 7000"
-                className="w-full h-9 px-3 text-sm tabular-nums border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:border-[#0D9488]"
-              />
-            </div>
+            {isSpecialParking ? (
+              <div className="sm:col-span-2 p-3.5 rounded-[10px] bg-[#F0FDFA] border border-[#CCFBF1] space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[#0F766E]">
+                    Đơn giá đặc biệt theo từng loại xe
+                  </span>
+                  <span className="text-[11px] text-[#0D9488] font-medium">
+                    Đồng bộ từ Lập phí gửi xe tháng
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2.5 text-xs">
+                  <div className="bg-white border border-[#CCFBF1] rounded-[8px] p-2.5">
+                    <span className="text-[#64748B] block">Xe đạp</span>
+                    <span className="font-semibold text-[#0F172A] tabular-nums mt-0.5 block">
+                      {formatVND(parkingRates.BIKE)}
+                    </span>
+                  </div>
+                  <div className="bg-white border border-[#CCFBF1] rounded-[8px] p-2.5">
+                    <span className="text-[#64748B] block">Xe máy</span>
+                    <span className="font-semibold text-[#0F172A] tabular-nums mt-0.5 block">
+                      {formatVND(parkingRates.MOTORBIKE)}
+                    </span>
+                  </div>
+                  <div className="bg-white border border-[#CCFBF1] rounded-[8px] p-2.5">
+                    <span className="text-[#64748B] block">Ô tô</span>
+                    <span className="font-semibold text-[#0F172A] tabular-nums mt-0.5 block">
+                      {formatVND(parkingRates.CAR)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <label className="block text-xs font-medium text-[#0F172A] mb-1">
+                  Đơn giá (VNĐ) <span className="text-[#DC2626]">*</span>
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  required
+                  value={formData.unitPrice}
+                  onChange={(e) => setFormData((d) => ({ ...d, unitPrice: e.target.value }))}
+                  placeholder="VD: 7000"
+                  className="w-full h-9 px-3 text-sm tabular-nums border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:border-[#0D9488]"
+                />
+              </div>
+            )}
 
-            <div>
+            <div className={isSpecialParking ? 'sm:col-span-2' : ''}>
               <label className="block text-xs font-medium text-[#0F172A] mb-1">
                 Đơn vị tính <span className="text-[#DC2626]">*</span>
               </label>
@@ -504,11 +569,19 @@ export default function FeeCatalogPage() {
                 <span className="text-[#64748B]">Phân loại:</span>
                 <span className="text-[#0F172A]">{detailFee.category}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-4">
                 <span className="text-[#64748B]">Đơn giá / Đơn vị:</span>
-                <span className="font-semibold text-[#0D9488] tabular-nums">
-                  {formatVND(detailFee.unitPrice)} / {detailFee.unit}
-                </span>
+                {isParkingVehicleFee(detailFee) ? (
+                  <span className="font-semibold text-[#0D9488] tabular-nums text-right">
+                    Xe đạp {formatVND((detailFee.vehicleRates || parkingRates).BIKE)} • Xe máy{' '}
+                    {formatVND((detailFee.vehicleRates || parkingRates).MOTORBIKE)} • Ô tô{' '}
+                    {formatVND((detailFee.vehicleRates || parkingRates).CAR)} / {detailFee.unit}
+                  </span>
+                ) : (
+                  <span className="font-semibold text-[#0D9488] tabular-nums">
+                    {formatVND(detailFee.unitPrice)} / {detailFee.unit}
+                  </span>
+                )}
               </div>
               <div className="flex justify-between">
                 <span className="text-[#64748B]">Phương pháp tính:</span>

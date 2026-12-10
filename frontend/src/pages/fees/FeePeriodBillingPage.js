@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { CalendarPlus, Check, Eye, Sparkles } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { feeService } from '../../services/feeService';
+import { feeService, isParkingVehicleFee } from '../../services/feeService';
 import { CALCULATION_METHOD_LABELS, formatDate, formatVND } from '../../utils/formatters';
 import StatusBadge from '../../components/common/StatusBadge';
 import StateContainer from '../../components/common/StateContainer';
@@ -70,6 +70,19 @@ export default function FeePeriodBillingPage() {
   useEffect(() => {
     loadInitial();
   }, [loadInitial]);
+
+  useEffect(() => {
+    const refreshFees = async () => {
+      try {
+        const feeRes = await feeService.listFees({ status: 'ACTIVE', size: 50 });
+        setAvailableFees((feeRes.content || []).filter((f) => f.status === 'ACTIVE'));
+      } catch {
+        // ignore
+      }
+    };
+    window.addEventListener('bluemoon:parking-rates-changed', refreshFees);
+    return () => window.removeEventListener('bluemoon:parking-rates-changed', refreshFees);
+  }, []);
 
   const loadOfficialForPeriod = async (periodId) => {
     if (!periodId) return;
@@ -260,7 +273,9 @@ export default function FeePeriodBillingPage() {
                       <div className="font-semibold text-[#0F172A] truncate">{fee.name}</div>
                       <div className="text-[#64748B] mt-0.5 flex items-center justify-between gap-2">
                         <span>{CALCULATION_METHOD_LABELS[fee.calculationMethod] || fee.calculationMethod}</span>
-                        <span className="font-semibold text-[#0D9488] tabular-nums">{formatVND(fee.unitPrice)}</span>
+                        <span className="font-semibold text-[#0D9488] tabular-nums">
+                          {isParkingVehicleFee(fee) ? 'Theo phí gửi xe tháng' : formatVND(fee.unitPrice)}
+                        </span>
                       </div>
                     </div>
                   </label>
@@ -386,7 +401,9 @@ export default function FeePeriodBillingPage() {
                     <td className="py-3.5 px-4 text-[#0F172A]">{row.apartmentName}</td>
                     <td className="py-3.5 px-4 font-medium text-[#0F172A]">{row.feeName}</td>
                     <td className="py-3.5 px-4 tabular-nums text-[#475569]">{row.basisLabel}</td>
-                    <td className="py-3.5 px-4 text-right tabular-nums text-[#64748B]">{formatVND(row.unitPrice)}</td>
+                    <td className="py-3.5 px-4 text-right tabular-nums text-[#64748B]">
+                      {row.unitPriceLabel || (row.unitPrice !== null && row.unitPrice !== undefined ? formatVND(row.unitPrice) : 'Theo phí gửi xe tháng')}
+                    </td>
                     <td className="py-3.5 px-4 text-right tabular-nums font-semibold text-[#0F172A]">
                       {formatVND(row.amountDue)}
                     </td>

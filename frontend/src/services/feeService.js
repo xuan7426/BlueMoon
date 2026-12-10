@@ -1,7 +1,26 @@
 import { ApiError, buildQueryString, isMockMode, paginateList, request } from './apiClient';
 import { getMockDb, saveMockDb } from './mockDatabase';
+import { VEHICLE_DEFAULT_RATES, VEHICLE_TYPE_LABELS } from '../utils/formatters';
 
 const delay = (ms = 220) => new Promise((r) => setTimeout(r, ms));
+
+export const isParkingVehicleFee = (fee) =>
+  Boolean(fee?.useParkingRates) ||
+  (fee?.category === 'Phí gửi xe' &&
+    (fee?.calculationMethod === 'BY_VEHICLE' || /phương tiện|xe/i.test(fee?.unit || '')));
+
+const formatVehicleBreakdown = (items) => {
+  if (!items || items.length === 0) return '0 xe';
+  const counts = items.reduce((acc, item) => {
+    const type = item.vehicleType;
+    acc[type] = (acc[type] || 0) + 1;
+    return acc;
+  }, {});
+  const parts = Object.entries(counts).map(
+    ([type, count]) => `${count} ${VEHICLE_TYPE_LABELS[type] || type}`
+  );
+  return `${items.length} xe (${parts.join(', ')})`;
+};
 
 export const feeService = {
   // UC20: GET /fees
@@ -50,7 +69,10 @@ export const feeService = {
     }
     await delay();
     const db = getMockDb();
-    if (Number(payload.unitPrice) < 0) {
+    const specialParking = isParkingVehicleFee(payload);
+    const activeRates = { ...(db.parkingRates || VEHICLE_DEFAULT_RATES) };
+
+    if (!specialParking && Number(payload.unitPrice) < 0) {
       throw new ApiError(400, 'Đơn giá không được âm.');
     }
     const newFee = {
@@ -58,13 +80,15 @@ export const feeService = {
       name: payload.name,
       category: payload.category,
       description: payload.description || '',
-      unitPrice: Number(payload.unitPrice),
+      unitPrice: specialParking ? activeRates.MOTORBIKE : Number(payload.unitPrice),
       unit: payload.unit,
       calculationMethod: payload.calculationMethod,
       billingCycle: payload.billingCycle,
       effectiveFrom: payload.effectiveFrom,
       status: payload.status || 'ACTIVE',
       hasFinancialRecords: false,
+      useParkingRates: specialParking,
+      vehicleRates: specialParking ? activeRates : null,
     };
     db.fees.unshift(newFee);
     saveMockDb(db);
@@ -83,14 +107,23 @@ export const feeService = {
     const db = getMockDb();
     const idx = db.fees.findIndex((f) => f.id === feeId);
     if (idx === -1) throw new ApiError(404, 'Không tìm thấy khoản thu.');
-    if (payload.unitPrice !== undefined && Number(payload.unitPrice) < 0) {
+    const mergedCandidate = { ...db.fees[idx], ...payload };
+    const specialParking = isParkingVehicleFee(mergedCandidate);
+    const activeRates = { ...(db.parkingRates || VEHICLE_DEFAULT_RATES) };
+
+    if (!specialParking && payload.unitPrice !== undefined && Number(payload.unitPrice) < 0) {
       throw new ApiError(400, 'Đơn giá không được âm.');
     }
 
     const updated = {
-      ...db.fees[idx],
-      ...payload,
-      unitPrice: payload.unitPrice !== undefined ? Number(payload.unitPrice) : db.fees[idx].unitPrice,
+      ...mergedCandidate,
+      unitPrice: specialParking
+        ? activeRates.MOTORBIKE
+        : payload.unitPrice !== undefined
+        ? Number(payload.unitPrice)
+        : db.fees[idx].unitPrice,
+      useParkingRates: specialParking,
+      vehicleRates: specialParking ? activeRates : null,
     };
     db.fees[idx] = updated;
     saveMockDb(db);
@@ -197,15 +230,32 @@ export const feeService = {
 
         let basisLabel = '1 hộ';
         let amountDue = fee.unitPrice;
+        let unitPrice = fee.unitPrice;
+        let unitPriceLabel = null;
+
         if (fee.calculationMethod === 'BY_AREA') {
           basisLabel = `${apt.area.toFixed(1)} m²`;
           amountDue = Math.round(apt.area * fee.unitPrice);
-        } else if (fee.calculationMethod === 'BY_VEHICLE') {
-          const vehicleCount = db.vehicles.filter(
-            (v) => v.apartmentCode === apt.code && v.status === 'ACTIVE'
-          ).length;
-          basisLabel = `${vehicleCount} xe`;
-          amountDue = vehicleCount * fee.unitPrice;
+        } else if (fee.calculationMethod === 'BY_VEHICLE' || isParkingVehicleFee(fee)) {
+          const periodParkingFees = db.parkingFees.filter(
+            (pf) => pf.apartmentCode === apt.code && pf.period === period.month
+          );
+          if (periodParkingFees.length > 0) {
+            basisLabel = formatVehicleBreakdown(periodParkingFees);
+            amountDue = periodParkingFees.reduce((sum, pf) => sum + Number(pf.amountDue || 0), 0);
+          } else {
+            const activeVehicles = db.vehicles.filter(
+              (v) => v.apartmentCode === apt.code && v.status === 'ACTIVE'
+            );
+            const activeRates = db.parkingRates || fee.vehicleRates || VEHICLE_DEFAULT_RATES;
+            basisLabel = formatVehicleBreakdown(activeVehicles);
+            amountDue = activeVehicles.reduce(
+              (sum, v) => sum + Number(activeRates[v.vehicleType] ?? 0),
+              0
+            );
+          }
+          unitPrice = null;
+          unitPriceLabel = 'Theo phí gửi xe tháng';
         }
 
         items.push({
@@ -219,7 +269,8 @@ export const feeService = {
           feeId: fee.id,
           feeName: fee.name,
           basisLabel,
-          unitPrice: fee.unitPrice,
+          unitPrice,
+          unitPriceLabel,
           amountDue,
           amountPaid: 0,
           remainingAmount: amountDue,
@@ -271,6 +322,7 @@ export const feeService = {
         feeType: 'MANAGEMENT',
         basisLabel: item.basisLabel,
         unitPrice: item.unitPrice,
+        unitPriceLabel: item.unitPriceLabel || null,
         amountDue: item.amountDue,
         amountPaid: 0,
         remainingAmount: item.amountDue,

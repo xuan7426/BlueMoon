@@ -108,6 +108,24 @@ export default function ParkingFeesPage() {
     }
   }, [activeTab, loadGeneratedList]);
 
+  useEffect(() => {
+    vehicleParkingService.getParkingRates().then((rates) => {
+      if (rates) {
+        setGenForm((g) => ({ ...g, rates: { ...rates } }));
+      }
+    });
+  }, []);
+
+  const handleRateChange = (typeKey, value) => {
+    const numeric = Math.max(0, Number(value || 0));
+    setGenForm((g) => {
+      const nextRates = { ...g.rates, [typeKey]: numeric };
+      vehicleParkingService.saveParkingRates(nextRates);
+      return { ...g, rates: nextRates };
+    });
+    setPreviewData(null);
+  };
+
   const handlePreviewParking = async () => {
     setLoadingGen(true);
     try {
@@ -416,12 +434,7 @@ export default function ParkingFeesPage() {
                   type="number"
                   min="0"
                   value={genForm.rates.BIKE}
-                  onChange={(e) =>
-                    setGenForm((g) => ({
-                      ...g,
-                      rates: { ...g.rates, BIKE: Number(e.target.value) },
-                    }))
-                  }
+                  onChange={(e) => handleRateChange('BIKE', e.target.value)}
                   className="w-full h-10 px-3 text-sm tabular-nums border border-[#E2E8F0] rounded-[8px]"
                 />
               </div>
@@ -431,12 +444,7 @@ export default function ParkingFeesPage() {
                   type="number"
                   min="0"
                   value={genForm.rates.MOTORBIKE}
-                  onChange={(e) =>
-                    setGenForm((g) => ({
-                      ...g,
-                      rates: { ...g.rates, MOTORBIKE: Number(e.target.value) },
-                    }))
-                  }
+                  onChange={(e) => handleRateChange('MOTORBIKE', e.target.value)}
                   className="w-full h-10 px-3 text-sm tabular-nums border border-[#E2E8F0] rounded-[8px]"
                 />
               </div>
@@ -446,12 +454,7 @@ export default function ParkingFeesPage() {
                   type="number"
                   min="0"
                   value={genForm.rates.CAR}
-                  onChange={(e) =>
-                    setGenForm((g) => ({
-                      ...g,
-                      rates: { ...g.rates, CAR: Number(e.target.value) },
-                    }))
-                  }
+                  onChange={(e) => handleRateChange('CAR', e.target.value)}
                   className="w-full h-10 px-3 text-sm tabular-nums border border-[#E2E8F0] rounded-[8px]"
                 />
               </div>
