@@ -21,7 +21,7 @@ public final class ResidenceRecordSpecification {
       apartmentId lọc theo căn hộ mà cư dân đang cư trú. from/to lọc hồ sơ có khoảng thời gian
       giao với [from, to]; hồ sơ không có ngày kết thúc được xem là kéo dài vô hạn.
     */
-    public static Specification<ResidenceRecord> search(Long residentId, Long apartmentId, ResidenceType type, esidenceRecordStatus status, LocalDate from, LocalDate to) {
+    public static Specification<ResidenceRecord> search(Long residentId, Long apartmentId, ResidenceType type, ResidenceRecordStatus status, LocalDate from, LocalDate to) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (residentId != null) {
