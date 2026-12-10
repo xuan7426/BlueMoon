@@ -9,7 +9,7 @@ import Pagination from '../../components/common/Pagination';
 import StateContainer from '../../components/common/StateContainer';
 import Modal from '../../components/common/Modal';
 
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 10;
 
 const EMPTY_FORM = {
   licensePlate: '',

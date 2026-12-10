@@ -8,7 +8,7 @@ import StatusBadge from '../../components/common/StatusBadge';
 import Pagination from '../../components/common/Pagination';
 import StateContainer from '../../components/common/StateContainer';
 
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 10;
 
 export default function ParkingFeesPage() {
   const { showToast } = useApp();
@@ -166,18 +166,16 @@ export default function ParkingFeesPage() {
           <button
             type="button"
             onClick={() => setActiveTab('tracking')}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-[7px] transition ${
-              activeTab === 'tracking' ? 'bg-[#0D9488] text-white' : 'text-[#64748B] hover:text-[#0F172A]'
-            }`}
+            className={`px-3.5 py-1.5 text-xs font-medium rounded-[7px] transition ${activeTab === 'tracking' ? 'bg-[#0D9488] text-white' : 'text-[#64748B] hover:text-[#0F172A]'
+              }`}
           >
             Theo dõi thu phí
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('generate')}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-[7px] transition ${
-              activeTab === 'generate' ? 'bg-[#0D9488] text-white' : 'text-[#64748B] hover:text-[#0F172A]'
-            }`}
+            className={`px-3.5 py-1.5 text-xs font-medium rounded-[7px] transition ${activeTab === 'generate' ? 'bg-[#0D9488] text-white' : 'text-[#64748B] hover:text-[#0F172A]'
+              }`}
           >
             Lập phí gửi xe tháng
           </button>

@@ -11,7 +11,7 @@ import StateContainer from '../../components/common/StateContainer';
 import Modal from '../../components/common/Modal';
 import ReceiptModal from '../../components/common/ReceiptModal';
 
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 10;
 
 export default function PaymentHistoryPage() {
   const { showToast } = useApp();
@@ -158,7 +158,7 @@ export default function PaymentHistoryPage() {
           onClick={resetFilters}
           className="h-9 px-3 text-sm font-medium text-[#475569] bg-white border border-[#E2E8F0] hover:bg-slate-50 rounded-[8px] transition"
         >
-          Đặt lại bộ lọc
+          Đặt lại
         </button>
       </div>
 

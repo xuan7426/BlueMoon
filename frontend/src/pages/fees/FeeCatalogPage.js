@@ -14,7 +14,7 @@ import StateContainer from '../../components/common/StateContainer';
 import Modal from '../../components/common/Modal';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 10;
 
 const EMPTY_FORM = {
   name: '',
@@ -553,10 +553,10 @@ export default function FeeCatalogPage() {
         details={
           deleteTarget
             ? [
-                { label: 'Mã khoản thu', value: deleteTarget.id },
-                { label: 'Tên khoản thu', value: deleteTarget.name },
-                { label: 'Trạng thái hiện tại', value: deleteTarget.status },
-              ]
+              { label: 'Mã khoản thu', value: deleteTarget.id },
+              { label: 'Tên khoản thu', value: deleteTarget.name },
+              { label: 'Trạng thái hiện tại', value: deleteTarget.status },
+            ]
             : []
         }
         confirmLabel={deleteTarget?.hasFinancialRecords ? 'Chuyển INACTIVE' : 'Xác nhận xóa'}
