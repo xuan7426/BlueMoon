@@ -1,0 +1,490 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Check, Search, Sparkles } from 'lucide-react';
+import { useApp } from '../../context/AppContext';
+import { vehicleParkingService } from '../../services/vehicleParkingService';
+import { formatVND, VEHICLE_DEFAULT_RATES, VEHICLE_TYPE_LABELS } from '../../utils/formatters';
+import StatusBadge from '../../components/common/StatusBadge';
+import Pagination from '../../components/common/Pagination';
+import StateContainer from '../../components/common/StateContainer';
+
+export default function ParkingFeesPage() {
+  const { showToast } = useApp();
+  const [activeTab, setActiveTab] = useState('tracking'); // 'tracking' (UC29) | 'generate' (UC28)
+
+  // UC29 Tracking state
+  const [trackFilters, setTrackFilters] = useState({
+    period: '12/2026',
+    vehicleType: '',
+    status: '',
+    keyword: '',
+    page: 0,
+  });
+  const [summary, setSummary] = useState({
+    totalRegisteredVehicles: 0,
+    totalAmountDue: 0,
+    totalAmountPaid: 0,
+    totalRemainingAmount: 0,
+  });
+  const [detailRows, setDetailRows] = useState([]);
+  const [pagination, setPagination] = useState({ page: 0, size: 8, totalElements: 0, totalPages: 1 });
+  const [loadingTrack, setLoadingTrack] = useState(true);
+  const [errorTrack, setErrorTrack] = useState(null);
+
+  // UC28 Generate state
+  const [apartments, setApartments] = useState([]);
+  const [genForm, setGenForm] = useState({
+    period: '01/2027',
+    apartmentCode: '',
+    vehicleType: '',
+    rates: { ...VEHICLE_DEFAULT_RATES },
+  });
+  const [previewData, setPreviewData] = useState(null);
+  const [generatedList, setGeneratedList] = useState([]);
+  const [loadingGen, setLoadingGen] = useState(false);
+
+  const loadTracking = useCallback(async () => {
+    setLoadingTrack(true);
+    setErrorTrack(null);
+    try {
+      const [sumRes, detRes, lookup] = await Promise.all([
+        vehicleParkingService.getParkingSummary({
+          period: trackFilters.period,
+          vehicleType: trackFilters.vehicleType,
+        }),
+        vehicleParkingService.getParkingDetails({
+          ...trackFilters,
+          size: 8,
+        }),
+        vehicleParkingService.getApartmentsAndResidents(),
+      ]);
+      setSummary(sumRes);
+      setDetailRows(detRes.content || []);
+      setPagination({
+        page: detRes.page || 0,
+        size: detRes.size || 8,
+        totalElements: detRes.totalElements || 0,
+        totalPages: detRes.totalPages || 1,
+      });
+      setApartments(lookup.apartments || []);
+    } catch (err) {
+      setErrorTrack(err.message || 'Không thể tải dữ liệu theo dõi phí gửi xe.');
+    } finally {
+      setLoadingTrack(false);
+    }
+  }, [trackFilters]);
+
+  useEffect(() => {
+    loadTracking();
+  }, [loadTracking]);
+
+  const loadGeneratedList = useCallback(async () => {
+    try {
+      const res = await vehicleParkingService.listParkingFees({ period: genForm.period, size: 20 });
+      setGeneratedList(res.content || []);
+    } catch {
+      // ignore
+    }
+  }, [genForm.period]);
+
+  useEffect(() => {
+    if (activeTab === 'generate') {
+      loadGeneratedList();
+    }
+  }, [activeTab, loadGeneratedList]);
+
+  const handlePreviewParking = async () => {
+    setLoadingGen(true);
+    try {
+      const res = await vehicleParkingService.previewParkingFees({
+        period: genForm.period,
+        apartmentCode: genForm.apartmentCode,
+        vehicleType: genForm.vehicleType,
+        customRates: genForm.rates,
+      });
+      setPreviewData(res);
+      showToast('Đã tính thử phí gửi xe cho các phương tiện đang ACTIVE.', 'info');
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setLoadingGen(false);
+    }
+  };
+
+  const handleGenerateParking = async () => {
+    setLoadingGen(true);
+    try {
+      const res = await vehicleParkingService.generateParkingFees({
+        period: genForm.period,
+        apartmentCode: genForm.apartmentCode,
+        vehicleType: genForm.vehicleType,
+        customRates: genForm.rates,
+      });
+      showToast(`Đã lập thành công ${res.createdCount} bản ghi phí gửi xe kỳ ${genForm.period}!`);
+      setPreviewData(null);
+      await Promise.all([loadGeneratedList(), loadTracking()]);
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setLoadingGen(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6 animate-fade-in">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold text-[#0F172A] tracking-tight">Phí gửi xe hàng tháng</h1>
+          <p className="text-sm text-[#64748B] mt-0.5">
+            Theo dõi tình hình thu phí gửi xe và lập bảng phí hàng tháng theo phương tiện ACTIVE (UC28 – UC29)
+          </p>
+        </div>
+
+        {/* Sub-tab Switcher */}
+        <div className="inline-flex p-1 bg-white border border-[#E2E8F0] rounded-[10px] self-start">
+          <button
+            type="button"
+            onClick={() => setActiveTab('tracking')}
+            className={`px-3.5 py-1.5 text-xs font-medium rounded-[7px] transition ${
+              activeTab === 'tracking' ? 'bg-[#0D9488] text-white' : 'text-[#64748B] hover:text-[#0F172A]'
+            }`}
+          >
+            Theo dõi thu phí (UC29)
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('generate')}
+            className={`px-3.5 py-1.5 text-xs font-medium rounded-[7px] transition ${
+              activeTab === 'generate' ? 'bg-[#0D9488] text-white' : 'text-[#64748B] hover:text-[#0F172A]'
+            }`}
+          >
+            Lập phí gửi xe tháng (UC28)
+          </button>
+        </div>
+      </div>
+
+      {/* TAB 1: UC29 TRACKING */}
+      {activeTab === 'tracking' && (
+        <div className="space-y-6">
+          {/* 4 Summary Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-5">
+              <span className="text-xs font-medium text-[#64748B]">Tổng phương tiện đăng ký</span>
+              <div className="text-2xl font-bold text-[#0F172A] tabular-nums mt-2">
+                {summary.totalRegisteredVehicles} xe
+              </div>
+              <div className="text-xs text-[#64748B] mt-1">Đang ở trạng thái ACTIVE</div>
+            </div>
+            <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-5">
+              <span className="text-xs font-medium text-[#64748B]">Tổng phí gửi xe phải thu</span>
+              <div className="text-2xl font-bold text-[#0D9488] tabular-nums mt-2">
+                {formatVND(summary.totalAmountDue)}
+              </div>
+              <div className="text-xs text-[#64748B] mt-1">Kỳ thu {trackFilters.period || 'Tất cả'}</div>
+            </div>
+            <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-5">
+              <span className="text-xs font-medium text-[#64748B]">Tổng tiền đã thu</span>
+              <div className="text-2xl font-bold text-[#059669] tabular-nums mt-2">
+                {formatVND(summary.totalAmountPaid)}
+              </div>
+              <div className="text-xs text-[#059669] mt-1">Đã ghi nhận vào hệ thống</div>
+            </div>
+            <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-5">
+              <span className="text-xs font-medium text-[#64748B]">Tổng tiền chưa thu</span>
+              <div className="text-2xl font-bold text-[#DC2626] tabular-nums mt-2">
+                {formatVND(summary.totalRemainingAmount)}
+              </div>
+              <div className="text-xs text-[#64748B] mt-1">Công nợ gửi xe còn lại</div>
+            </div>
+          </div>
+
+          {/* Filter Bar */}
+          <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-4 flex flex-wrap items-center gap-3">
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="w-4 h-4 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={trackFilters.keyword}
+                onChange={(e) => setTrackFilters((f) => ({ ...f, keyword: e.target.value, page: 0 }))}
+                placeholder="Tìm mã căn hộ, biển số xe..."
+                className="w-full h-9 pl-9 pr-3 text-sm border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:border-[#0D9488]"
+              />
+            </div>
+            <select
+              value={trackFilters.period}
+              onChange={(e) => setTrackFilters((f) => ({ ...f, period: e.target.value, page: 0 }))}
+              className="h-9 px-3 text-sm bg-white border border-[#E2E8F0] rounded-[8px]"
+            >
+              <option value="">Tất cả kỳ thu</option>
+              <option value="12/2026">Tháng 12/2026</option>
+              <option value="01/2027">Tháng 01/2027</option>
+            </select>
+            <select
+              value={trackFilters.vehicleType}
+              onChange={(e) => setTrackFilters((f) => ({ ...f, vehicleType: e.target.value, page: 0 }))}
+              className="h-9 px-3 text-sm bg-white border border-[#E2E8F0] rounded-[8px]"
+            >
+              <option value="">Tất cả loại xe</option>
+              <option value="CAR">Ô tô (CAR)</option>
+              <option value="MOTORBIKE">Xe máy (MOTORBIKE)</option>
+              <option value="BIKE">Xe đạp (BIKE)</option>
+            </select>
+            <select
+              value={trackFilters.status}
+              onChange={(e) => setTrackFilters((f) => ({ ...f, status: e.target.value, page: 0 }))}
+              className="h-9 px-3 text-sm bg-white border border-[#E2E8F0] rounded-[8px]"
+            >
+              <option value="">Tất cả trạng thái</option>
+              <option value="PAID">PAID</option>
+              <option value="PARTIALLY_PAID">PARTIALLY_PAID</option>
+              <option value="UNPAID">UNPAID</option>
+            </select>
+            <button
+              type="button"
+              onClick={() =>
+                setTrackFilters({ period: '12/2026', vehicleType: '', status: '', keyword: '', page: 0 })
+              }
+              className="h-9 px-3.5 text-sm font-medium text-[#475569] bg-white border border-[#E2E8F0] hover:bg-slate-50 rounded-[8px]"
+            >
+              Đặt lại
+            </button>
+          </div>
+
+          {/* Table */}
+          <StateContainer
+            loading={loadingTrack}
+            error={errorTrack}
+            isEmpty={detailRows.length === 0}
+            emptyTitle="Chưa có dữ liệu phí gửi xe"
+            emptyDescription="Không có bản ghi phí gửi xe cho kỳ thu hoặc điều kiện lọc này."
+            onRetry={loadTracking}
+          >
+            <div className="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                      <th className="py-3.5 px-5">Căn hộ</th>
+                      <th className="py-3.5 px-4">Biển số</th>
+                      <th className="py-3.5 px-4">Loại xe</th>
+                      <th className="py-3.5 px-4 text-center">Kỳ thu</th>
+                      <th className="py-3.5 px-4 text-right">Số tiền phải thu</th>
+                      <th className="py-3.5 px-4 text-right">Đã thanh toán</th>
+                      <th className="py-3.5 px-4 text-right">Còn thiếu</th>
+                      <th className="py-3.5 px-5 text-center">Trạng thái</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F1F5F9] text-sm">
+                    {detailRows.map((r) => (
+                      <tr key={r.id} className="hover:bg-[#F0FDFA]/50 transition">
+                        <td className="py-3.5 px-5 font-semibold text-[#0D9488]">{r.apartmentCode}</td>
+                        <td className="py-3.5 px-4 font-semibold tabular-nums text-[#0F172A]">{r.licensePlate}</td>
+                        <td className="py-3.5 px-4 text-[#475569]">
+                          {VEHICLE_TYPE_LABELS[r.vehicleType] || r.vehicleType}
+                        </td>
+                        <td className="py-3.5 px-4 text-center tabular-nums text-[#475569]">{r.period}</td>
+                        <td className="py-3.5 px-4 text-right tabular-nums font-medium">{formatVND(r.amountDue)}</td>
+                        <td className="py-3.5 px-4 text-right tabular-nums text-[#059669]">
+                          {formatVND(r.amountPaid)}
+                        </td>
+                        <td className="py-3.5 px-4 text-right tabular-nums font-semibold text-[#DC2626]">
+                          {formatVND(r.remainingAmount)}
+                        </td>
+                        <td className="py-3.5 px-5 text-center">
+                          <StatusBadge status={r.status} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <Pagination
+                page={pagination.page}
+                size={pagination.size}
+                totalElements={pagination.totalElements}
+                totalPages={pagination.totalPages}
+                onPageChange={(p) => setTrackFilters((f) => ({ ...f, page: p }))}
+              />
+            </div>
+          </StateContainer>
+        </div>
+      )}
+
+      {/* TAB 2: UC28 GENERATE MONTHLY PARKING FEES */}
+      {activeTab === 'generate' && (
+        <div className="space-y-6">
+          <div className="bg-white border border-[#CCFBF1] rounded-[12px] p-6 space-y-5">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="text-sm font-semibold text-[#0D9488]">
+                Cấu hình lập phí gửi xe hàng tháng (UC28)
+              </div>
+              <div className="text-xs text-[#64748B]">
+                Đơn giá mặc định: Xe máy <strong>70.000đ</strong> • Ô tô <strong>1.200.000đ</strong> / xe / tháng
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-[#0F172A] mb-1">Tháng / năm thu phí</label>
+                <select
+                  value={genForm.period}
+                  onChange={(e) => {
+                    setGenForm((g) => ({ ...g, period: e.target.value }));
+                    setPreviewData(null);
+                  }}
+                  className="w-full h-10 px-3 text-sm bg-white border border-[#E2E8F0] rounded-[8px]"
+                >
+                  <option value="12/2026">12/2026</option>
+                  <option value="01/2027">01/2027</option>
+                  <option value="02/2027">02/2027</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#0F172A] mb-1">Căn hộ áp dụng</label>
+                <select
+                  value={genForm.apartmentCode}
+                  onChange={(e) => setGenForm((g) => ({ ...g, apartmentCode: e.target.value }))}
+                  className="w-full h-10 px-3 text-sm bg-white border border-[#E2E8F0] rounded-[8px]"
+                >
+                  <option value="">Toàn bộ căn hộ</option>
+                  {apartments.map((a) => (
+                    <option key={a.code} value={a.code}>
+                      Căn hộ {a.code}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#0F172A] mb-1">Loại phương tiện</label>
+                <select
+                  value={genForm.vehicleType}
+                  onChange={(e) => setGenForm((g) => ({ ...g, vehicleType: e.target.value }))}
+                  className="w-full h-10 px-3 text-sm bg-white border border-[#E2E8F0] rounded-[8px]"
+                >
+                  <option value="">Tất cả loại xe</option>
+                  <option value="CAR">Ô tô (CAR)</option>
+                  <option value="MOTORBIKE">Xe máy (MOTORBIKE)</option>
+                  <option value="BIKE">Xe đạp (BIKE)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#0F172A] mb-1">Đơn giá Xe máy (VNĐ)</label>
+                <input
+                  type="number"
+                  value={genForm.rates.MOTORBIKE}
+                  onChange={(e) =>
+                    setGenForm((g) => ({
+                      ...g,
+                      rates: { ...g.rates, MOTORBIKE: Number(e.target.value) },
+                    }))
+                  }
+                  className="w-full h-10 px-3 text-sm tabular-nums border border-[#E2E8F0] rounded-[8px]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#0F172A] mb-1">Đơn giá Ô tô (VNĐ)</label>
+                <input
+                  type="number"
+                  value={genForm.rates.CAR}
+                  onChange={(e) =>
+                    setGenForm((g) => ({
+                      ...g,
+                      rates: { ...g.rates, CAR: Number(e.target.value) },
+                    }))
+                  }
+                  className="w-full h-10 px-3 text-sm tabular-nums border border-[#E2E8F0] rounded-[8px]"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={loadingGen}
+                onClick={handlePreviewParking}
+                className="h-9 px-4 bg-[#F0FDFA] border border-[#CCFBF1] hover:bg-teal-100 text-[#0D9488] text-xs font-semibold rounded-[8px] flex items-center gap-1.5"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Tính thử (Preview)</span>
+              </button>
+              <button
+                type="button"
+                disabled={loadingGen}
+                onClick={handleGenerateParking}
+                className="h-9 px-4 bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-medium rounded-[8px] flex items-center gap-1.5"
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>Xác nhận lập phí gửi xe kỳ {genForm.period}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Preview Results or Existing Generated List */}
+          <div className="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
+              <span className="text-sm font-semibold text-[#0F172A]">
+                {previewData
+                  ? `Kết quả tính thử phí gửi xe — Kỳ ${previewData.period} (${previewData.totalNew} xe mới • ${formatVND(previewData.totalAmount)})`
+                  : `Danh sách phí gửi xe đã lập — Kỳ ${genForm.period}`}
+              </span>
+              {previewData && (
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#FFFBEB] text-[#D97706]">
+                  Chế độ xem trước
+                </span>
+              )}
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                    <th className="py-3 px-5">Căn hộ</th>
+                    <th className="py-3 px-4">Biển số</th>
+                    <th className="py-3 px-4">Loại xe</th>
+                    <th className="py-3 px-4 text-right">Đơn giá</th>
+                    <th className="py-3 px-4 text-center">Tháng thu</th>
+                    <th className="py-3 px-4 text-right">Thành tiền</th>
+                    <th className="py-3 px-5 text-center">Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F1F5F9]">
+                  {(previewData ? previewData.items : generatedList).map((item) => (
+                    <tr
+                      key={item.id || `${item.vehicleId}_${item.period}`}
+                      className={`hover:bg-[#F0FDFA]/50 ${item.isDuplicate ? 'opacity-50 bg-slate-50' : ''}`}
+                    >
+                      <td className="py-3.5 px-5 font-semibold text-[#0D9488]">{item.apartmentCode}</td>
+                      <td className="py-3.5 px-4 font-semibold tabular-nums">{item.licensePlate}</td>
+                      <td className="py-3.5 px-4">{VEHICLE_TYPE_LABELS[item.vehicleType] || item.vehicleType}</td>
+                      <td className="py-3.5 px-4 text-right tabular-nums">{formatVND(item.unitPrice)}</td>
+                      <td className="py-3.5 px-4 text-center tabular-nums">{item.period}</td>
+                      <td className="py-3.5 px-4 text-right tabular-nums font-semibold text-[#0F172A]">
+                        {formatVND(item.amountDue)}
+                      </td>
+                      <td className="py-3.5 px-5 text-center">
+                        {item.isDuplicate ? (
+                          <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-200 text-[#475569]">
+                            Đã lập trong kỳ
+                          </span>
+                        ) : (
+                          <StatusBadge status={item.status} />
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  {(previewData ? previewData.items : generatedList).length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="py-10 text-center text-sm text-[#64748B]">
+                        Chưa có bản ghi phí gửi xe nào cho kỳ {genForm.period}. Hãy nhấn "Tính thử (Preview)" để xem trước.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
