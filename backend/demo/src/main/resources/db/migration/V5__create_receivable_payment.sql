@@ -46,7 +46,7 @@ CREATE TABLE khoan_phai_thu (
 
     CONSTRAINT fk_receivable_price
         FOREIGN KEY (bang_don_gia_id)
-        REFERENCES bang_don_gia(bang_don_gia_id)
+        REFERENCES bang_don_gia(don_gia_id)
         ON UPDATE CASCADE
         ON DELETE RESTRICT,
 
