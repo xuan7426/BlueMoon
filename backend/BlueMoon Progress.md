@@ -382,61 +382,68 @@ dự án. BlueMoon sử dụng Java Spring Boot, ReactJS và MySQL.
 
 ------------------------------------------------------------------------
 
-## 5. Trạng thái source code
+## 5. Trạng thái source code hiện tại
 
-### 5.1. Lịch sử source skeleton ban đầu
+### 5.1. Source snapshot đã được cung cấp
 
-Phần mô tả source skeleton trong các bản README trước đây là ảnh chụp
-ban đầu của repository, không còn phản ánh source ZIP mới nhất. Ở
-snapshot ban đầu, Backend chỉ có project Spring Boot tối thiểu với
-`DemoApplication.java`, `application.properties` và test mặc định.
+Trong ZIP `KTPM_project.zip`, repository có cấu trúc chính:
 
-### 5.2. Trạng thái source mới nhất trong ZIP được đối chiếu
-
-Snapshot mới nhất được kiểm tra trong lần cập nhật README này có cấu trúc:
-
-```text
-backend/
-└── demo/
-    └── src/
-        ├── main/
-        │   ├── java/com/bluemoon/
-        │   └── resources/
-        │       ├── application.yml
-        │       ├── application-dev.yml
-        │       └── db/migration/
-        │           ├── V1__create_admin_user.sql
-        │           ├── V2__create_apartment_resident.sql
-        │           ├── V3__create_resident_records.sql
-        │           └── V4__create_fee_and_collection_period.sql
-        └── test/
-            └── java/com/bluemoon/
+``` text
+KTPM_project/
+├── De tai bai tap lon (2).pdf
+├── Tai lieu bai tap.pdf
+├── bluemoon_v2.txt
+├── BlueMoon_UML_Drawio.drawio
+└── BlueMoon/
+    ├── README.md
+    ├── .gitignore
+    ├── backend/
+    │   └── demo/
+    │       ├── build.gradle
+    │       ├── settings.gradle
+    │       ├── gradlew
+    │       ├── gradlew.bat
+    │       ├── gradle/wrapper/
+    │       └── src/
+    │           ├── main/
+    │           │   ├── java/com/example/demo/
+    │           │   │   └── DemoApplication.java
+    │           │   └── resources/
+    │           │       └── application.properties
+    │           └── test/java/com/example/demo/
+    │               └── DemoApplicationTests.java
+    └── frontend/
+        └── src/
+            ├── App.js
+            ├── index.js
+            └── routes.js
 ```
 
-Quy ước package Java đã được thống nhất với Dev 1:
+Frontend trong ZIP mới có các file placeholder; Frontend do thành viên
+khác phụ trách và nằm ngoài phạm vi hai Backend Developer.
 
-- Tất cả Java source production nằm dưới `src/main/java/com/bluemoon/`.
-- Tất cả Java test nằm dưới `src/test/java/com/bluemoon/`.
-- Base package là `com.bluemoon`.
-- Không tạo mới package `com.example.demo`.
-- Tên thư mục Gradle vẫn là `backend/demo/`; không cần đổi theo tên package.
+### 5.2. Backend hiện có gì?
 
-Trong ZIP đã đối chiếu: có 100 file Java production và 8 file Java test.
-Các module production hiện có gồm `auth`, `user`, `apartment`, `resident`,
-`residentrecord`, `residenceregistration`, `fee`, `collection`,
-`security`, `config`, `common` và `dto`.
+Trong snapshot: - Có Gradle Wrapper. - Có `build.gradle`,
+`settings.gradle`. - Có `DemoApplication.java` để khởi chạy Spring
+Boot. - Có `application.properties` với
+`spring.application.name=demo`. - Có test khởi tạo mặc định
+`DemoApplicationTests.java`. - `build.gradle` khai báo Java toolchain
+17. - Spring Boot plugin được khai báo phiên bản `4.2.0`. - Dependency
+hiện tại chỉ gồm Spring Boot Starter cơ bản và Spring Boot Test.
 
-### 5.3. Trạng thái triển khai cần phân biệt
+### 5.3. Backend chưa có gì trong snapshot?
 
-- Đã có source cho các module Auth/User, Apartment, Resident,
-  ResidentRecord, ResidenceRegistration, FeeType/FeePrice và FeePeriod.
-- Đã có migration V1–V4 trong source.
-- Hai nhóm test Dev 2 (`FeeTypeServiceTest`, `FeePeriodServiceTest`)
-  có test case thực thi; các test scaffold Dev 1 vẫn có `@Disabled`.
-- Có source không đồng nghĩa API đã được kiểm thử, database đã migrate
-  trên máy phát triển hoặc toàn bộ ứng dụng đã build thành công.
-- Trạng thái build/test mới nhất chưa được xác nhận trong lần rà soát ZIP
-  này; xem mục 22 để biết giới hạn xác minh.
+Chưa thấy triển khai thực tế: - REST Controller nghiệp vụ. - Service
+nghiệp vụ. - Entity/JPA mapping. - Repository. - Kết nối MySQL đã cấu
+hình. - Spring Security. - JWT. - Password hashing. - DTO
+Request/Response. - Validation. - Global Exception Handler. - Database
+migration. - Swagger/OpenAPI. - API nghiệp vụ. - Unit test nghiệp vụ. -
+Integration test nghiệp vụ.
+
+**Kết luận trạng thái code:** Backend mới ở mức project skeleton/khởi
+tạo. Không được báo cáo rằng các module Auth, User, Resident, Apartment,
+Fee, Payment hoặc Statistics đã code xong.
 
 ------------------------------------------------------------------------
 
@@ -1762,91 +1769,326 @@ Không tạo: `AdminProfileMapper` (gộp vào `AdminUserMapper`), `IdResponse`
 
 ---
 
-## 22. Đối chiếu source ZIP mới nhất và cập nhật quy ước package – 11/12/2026
+## 22. Nhật ký kiểm thử thực tế Backend Dev 1 – cập nhật 11/12/2026
 
-> Đây là trạng thái mới nhất được xác nhận bằng cách đọc trực tiếp
-> `backend (2).zip` do người dùng cung cấp. Mục này ưu tiên hơn các
-> snapshot lịch sử ở mục 19–21 khi có thông tin mâu thuẫn. Việc kiểm tra
-> cấu trúc/source không thay thế cho chạy build, test hoặc kiểm thử API.
+> Phần này ghi nhận các thao tác người dùng đã thực hiện trực tiếp trên môi trường
+> local thông qua Gradle, PostgreSQL và Swagger UI. Các mục lịch sử phía trên
+> được giữ nguyên. Kết quả dưới đây chỉ xác nhận những trường hợp đã chạy; không
+> suy rộng thành việc toàn bộ module hoặc toàn bộ nhánh nghiệp vụ đã được kiểm thử.
 
-### 22.1. Quy ước package đã thống nhất với Dev 1
+### 22.1. Môi trường và khởi động ứng dụng
 
-- [x] Thống nhất tất cả Java code đặt dưới package gốc `com.bluemoon`.
-- [x] Code production đặt trong `backend/demo/src/main/java/com/bluemoon/`.
-- [x] Code test đặt trong `backend/demo/src/test/java/com/bluemoon/`.
-- [x] Các file Java cũ của người dùng đã được chuyển vào cấu trúc
-  `com/bluemoon` theo thông tin người dùng xác nhận.
-- [x] ZIP được kiểm tra không còn file Java khai báo package
-  `com.example.demo`.
-- [x] Không cần đổi tên project Gradle/thư mục `backend/demo/`.
+- [x] PostgreSQL Windows Service `postgresql-x64-17` được xác nhận ở trạng thái `Running`.
+- [x] Kết nối PostgreSQL 17.12 thành công bằng `psql` với database `bluemoon`, user `postgres`.
+- [x] Xác nhận bằng SQL:
+  `SELECT current_database(), current_user, version();`
+  kết quả trả về database `bluemoon`, user `postgres`, PostgreSQL 17.12.
+- [x] Phát hiện các biến môi trường chưa được thiết lập trong một phiên PowerShell mới:
+  `DB_URL`, `DB_USERNAME`, `SPRING_PROFILES_ACTIVE`, `DB_PASSWORD`, `JWT_SECRET`.
+- [x] Sau khi thiết lập biến môi trường cho phiên PowerShell chạy ứng dụng:
+  - `DB_URL=jdbc:postgresql://localhost:5432/bluemoon`
+  - `DB_USERNAME=postgres`
+  - `SPRING_PROFILES_ACTIVE=dev`
+  - `DB_PASSWORD` được nhập trong phiên PowerShell
+  - `JWT_SECRET` có độ dài 61 ký tự
+- [x] Lệnh Gradle được chạy lại sau khi cấu hình môi trường trả về `BUILD SUCCESSFUL`.
+- [x] Ứng dụng khởi động và Swagger UI truy cập được tại local; Swagger gửi request tới
+  `http://localhost:8080`.
 
-Quy tắc cho mọi code mới:
+**Lưu ý:** Các biến môi trường được thiết lập trong PowerShell chỉ tồn tại trong phiên
+đó (trừ khi người dùng cấu hình ở cấp User/System). Khi mở terminal mới hoặc khởi động
+lại ứng dụng, cần kiểm tra và thiết lập lại. Không ghi giá trị thật của `DB_PASSWORD`,
+`JWT_SECRET` hoặc JWT access token vào README/Git.
 
-```text
-Production: src/main/java/com/bluemoon/<module>/
-Tests:      src/test/java/com/bluemoon/<module>/
-Base package: com.bluemoon
+### 22.2. Kiểm thử Auth và JWT qua Swagger
+
+| STT | API/thao tác | Kết quả quan sát | Trạng thái |
+|---|---|---|---|
+| 1 | `POST /api/auth/login` với tài khoản dev `root_moon01` | `200 OK`, `success=true`, thông báo đăng nhập thành công; role `ADMIN_ROOT`, status `ACTIVE`; server cấp access token loại `Bearer`, thời hạn 3600 giây | Đạt |
+| 2 | Swagger Authorize bằng access token | Swagger chấp nhận token | Đạt |
+| 3 | `GET /api/auth/me` sau Authorize | `200 OK` | Đạt |
+
+**Kết luận giới hạn:** Đã xác nhận luồng đăng nhập hợp lệ, cấp JWT và sử dụng JWT để gọi
+một endpoint được bảo vệ. Chưa kiểm thử các trường hợp đăng nhập sai, tài khoản bị khóa,
+token thiếu/sai chữ ký/hết hạn hoặc kiểm tra đầy đủ ma trận quyền `ADMIN_ROOT`/`ADMIN`.
+
+### 22.3. Kiểm thử API Apartment qua Swagger
+
+Đã thực hiện trên dữ liệu thử nghiệm local. Không dùng dữ liệu cư dân thật.
+
+| STT | API/thao tác | Dữ liệu/kết quả quan sát | Trạng thái |
+|---|---|---|---|
+| 1 | `GET /api/apartments` | Trả `200 OK` | Đạt |
+| 2 | `POST /api/apartments` | Tạo căn hộ `A-0501`, số căn `0501`, tầng 5, diện tích ban đầu `72.50`, loại `2PN`, trạng thái `ACTIVE`; trả `201 Created` | Đạt |
+| 3 | Gửi lại `POST` với cùng mã `A-0501` | Trả `409 Conflict`, không tạo bản ghi trùng | Đạt |
+| 4 | `GET /api/apartments` sau khi tạo | Căn hộ `A-0501` xuất hiện trong danh sách | Đạt |
+| 5 | `GET /api/apartments/{id}` | Trả `200 OK` với ID của căn hộ vừa tạo | Đạt |
+| 6 | `PUT /api/apartments/{id}` | Cập nhật diện tích từ `72.50` thành `75.00`; trả `200 OK` | Đạt |
+| 7 | `GET /api/apartments/{id}` sau cập nhật | Xác nhận diện tích đã đổi thành `75.00` | Đạt |
+| 8 | Tạo căn hộ thử nghiệm `A-0502` | Tạo thành công với `201 Created` | Đạt |
+| 9 | `DELETE /api/apartments/{id}` của `A-0502` | Trả kết quả thành công; theo logic Service, căn hộ không có liên kết/lịch sử được xóa vật lý | Đạt |
+| 10 | `GET /api/apartments/{id}` sau khi xóa `A-0502` | Trả `404 Not Found` | Đạt |
+
+### 22.4. Đối chiếu logic xóa căn hộ trong `ApartmentService`
+
+Người dùng đã kiểm tra và cung cấp đoạn triển khai `delete(Long id)`. Logic hiện tại có ba nhánh:
+
+1. **Còn cư dân đang cư trú:** kiểm tra
+   `linkRepository.existsByApartment_IdAndEndDateIsNull(id)`.
+   Nếu còn liên kết chưa có `endDate`, từ chối xóa bằng `BusinessException.conflict`
+   (dự kiến HTTP `409`).
+2. **Đã từng có liên kết cư dân hoặc biến động nhân khẩu:** kiểm tra
+   `linkRepository.existsByApartment_Id(id)` hoặc
+   `residentChangeRepository.existsByApartment_Id(id)`.
+   Nếu có lịch sử, không xóa vật lý mà chuyển trạng thái căn hộ sang `INACTIVE`.
+   Nếu căn hộ đã `INACTIVE`, trả thông báo căn hộ đã ngừng sử dụng.
+3. **Không có dữ liệu liên quan:** gọi `apartmentRepository.delete(apartment)` và
+   `flush()` để xóa vật lý. Khóa ngoại `RESTRICT` từ bảng khác (nếu có) có thể chặn
+   thao tác; GlobalExceptionHandler được ghi chú là trả `409`.
+
+**Phạm vi đã kiểm chứng:** Chỉ nhánh xóa vật lý của căn hộ `A-0502` đã được chạy qua
+Swagger và xác minh bằng `GET` trả `404`.
+
+**Chưa kiểm chứng thực tế:**
+- [ ] Xóa căn hộ còn cư dân đang cư trú phải bị từ chối (`409`).
+- [ ] Xóa căn hộ đã có lịch sử cư trú/biến động phải chuyển `INACTIVE`, không xóa bản ghi.
+- [ ] Xóa căn hộ bị bảng nghiệp vụ khác tham chiếu bằng khóa ngoại `RESTRICT` phải trả `409`.
+- [ ] Kiểm tra trực tiếp các bản ghi bằng SQL sau từng nhánh xóa.
+
+Căn hộ `A-0501` được giữ lại làm dữ liệu thử nghiệm; căn hộ `A-0502` đã được dùng cho
+kiểm thử xóa vật lý.
+
+### 22.5. Tổng hợp mức độ kiểm thử hiện tại
+
+| Nhóm | Nội dung | Trạng thái |
+|---|---|---|
+| Build/compile | `clean compileJava` | `BUILD SUCCESSFUL` |
+| Gradle test/build | Sau khi thiết lập biến môi trường PostgreSQL/JWT, lệnh Gradle được chạy lại và trả `BUILD SUCCESSFUL` | Đạt theo kết quả người dùng cung cấp; cần lưu tên lệnh cụ thể nếu lập báo cáo test chính thức |
+| Auth | Đăng nhập hợp lệ và cấp JWT | Đã kiểm thử |
+| JWT | Authorize Swagger và gọi `GET /api/auth/me` | Đã kiểm thử |
+| Apartment | Create, list, detail, update, duplicate-code conflict | Đã kiểm thử |
+| Apartment Delete | Nhánh xóa vật lý và xác minh `404` sau xóa | Đã kiểm thử |
+| Apartment Delete | Nhánh còn cư dân, nhánh có lịch sử, FK restrict | Chưa kiểm thử |
+| Resident | CRUD và liên kết căn hộ/chủ hộ | Chưa kiểm thử |
+| ResidentRecord | Biến động nhân khẩu | Chưa kiểm thử |
+| ResidenceRegistration | Tạm trú/tạm vắng | Chưa kiểm thử |
+| Security | Sai mật khẩu, token không hợp lệ/hết hạn, 401/403 và phân quyền từng role | Chưa kiểm thử đầy đủ |
+| Database | Kiểm tra trực tiếp dữ liệu bằng SQL cho toàn bộ luồng CRUD | Chưa kiểm thử đầy đủ |
+
+### 22.6. Việc cần làm tiếp theo
+
+Người dùng quyết định **tạm dừng kiểm thử API nghiệp vụ** sau khi hoàn thành các bước
+cơ bản của Apartment; chưa tiếp tục module Resident ở thời điểm cập nhật này.
+
+Khi quay lại kiểm thử, thứ tự đề xuất:
+
+1. Hoàn thiện các nhánh DELETE Apartment chưa được kiểm chứng: còn cư dân → 409;
+   có lịch sử → chuyển `INACTIVE`; FK restrict → 409.
+2. Kiểm thử Resident: tạo, danh sách, chi tiết, cập nhật, gán căn hộ và thiết lập chủ hộ.
+3. Kiểm thử ResidentRecord và ResidenceRegistration.
+4. Kiểm thử các trường hợp bảo mật 401/403 và phân quyền `ADMIN_ROOT`/`ADMIN`.
+5. Bổ sung unit/integration test tự động; các kết quả gọi Swagger hiện tại là kiểm thử API
+   thủ công, không thay thế test tự động.
+6. Cập nhật README bằng kết quả thực tế sau mỗi nhóm kiểm thử tiếp theo.
+
+**Kết luận tại ngày 11/12/2026:** Môi trường local đã kết nối được PostgreSQL, ứng dụng
+đã khởi động và Swagger hoạt động. Đăng nhập/JWT cơ bản đã được kiểm chứng. Các API
+Apartment Create/Read/Update và nhánh Delete vật lý đã được kiểm thử thủ công thành
+công. Chưa được kết luận toàn bộ Dev 1, toàn bộ CRUD hoặc toàn bộ 3 nhánh xóa căn hộ
+đã hoàn tất.
+
+---
+
+## 23. Nhật ký build và xác minh Flyway Dev 2 – cập nhật 11/12/2026
+
+> Phần này bổ sung kết quả thực tế sau khi xử lý lỗi migration V5. Các mục lịch sử
+> trước đó được giữ nguyên để bảo toàn tiến trình dự án. Kết quả chỉ phản ánh những
+> lệnh và thao tác đã được chạy, không đồng nghĩa toàn bộ API nghiệp vụ đã được kiểm thử.
+
+### 23.1. Sửa lỗi migration V5
+
+- [x] Chạy `.\gradlew.bat clean test` trước đó phát hiện lỗi SQL tại migration V5:
+  `SQL State: 42703`, PostgreSQL báo cột `bang_don_gia_id` được tham chiếu trong
+  foreign key không tồn tại ở bảng đích `bang_don_gia`.
+- [x] Đối chiếu schema SQL hiện có: khóa chính của bảng `bang_don_gia` là
+  `don_gia_id`, không phải `bang_don_gia_id`.
+- [x] Sửa foreign key trong `V5__create_receivable_payment.sql` để tham chiếu đúng:
+  `REFERENCES bang_don_gia(don_gia_id)`.
+- [x] Giữ nguyên tên cột phía bảng khoản phải thu (`bang_don_gia_id`); chỉ sửa tên
+  cột được tham chiếu ở bảng `bang_don_gia`.
+- [x] Không chỉnh sửa các migration V1–V4 và không xóa database.
+
+### 23.2. Build và khởi động ứng dụng
+
+- [x] Chạy `.\gradlew.bat clean build` sau khi sửa V5: **`BUILD SUCCESSFUL`**.
+- [x] Chạy ứng dụng bằng `.\gradlew.bat bootRun`.
+- [x] Swagger UI mở được tại local: `http://localhost:8080/swagger-ui/index.html`.
+- [x] Xác nhận ứng dụng tiếp tục chạy dưới task `:bootRun`; đây là tiến trình server
+  dài hạn nên Gradle không nhất thiết kết thúc bằng dòng `BUILD SUCCESSFUL` như task
+  build. Các cảnh báo SpringDoc về endpoint API Docs/Swagger được bật mặc định không
+  phải lỗi khởi động.
+- [ ] Chưa ghi nhận được dòng log `Started ...Application` trong đoạn log đã chia sẻ;
+  Swagger UI mở được là bằng chứng thực tế cho thấy server đang phản hồi HTTP.
+
+### 23.3. Xác minh lịch sử Flyway trong PostgreSQL
+
+Đã chạy truy vấn:
+
+```sql
+SELECT installed_rank, version, description, success
+FROM flyway_schema_history
+ORDER BY installed_rank;
 ```
 
-Không tạo package hoặc source Java mới dưới `com.example.demo`.
+Kết quả trên pgAdmin hiển thị 6 migration, tất cả đều có `success = true`:
 
-### 22.2. Các module có trong source snapshot
+| Version | Description | Success |
+|---|---|---|
+| V1 | `create admin user` | `true` |
+| V2 | `create apartment resident` | `true` |
+| V3 | `create resident records` | `true` |
+| V4 | `create fee and collection period` | `true` |
+| V5 | `create receivable payment` | `true` |
+| V6 | `create contribution receipt` | `true` |
 
-| Module/package | Thành phần đã thấy trong source |
+**Ghi chú trạng thái:**
+
+- [x] Flyway đã ghi nhận thành công V1–V6 trên database đang được kiểm tra.
+- [x] Migration V5 đã được áp dụng thành công sau khi sửa foreign key.
+- [x] Migration V6 cũng đã được áp dụng thành công.
+- [ ] Chưa kiểm tra danh sách bảng thực tế bằng `information_schema.tables` trong
+  phiên làm việc này.
+- [ ] Chưa kiểm thử các API khoản phải thu, giao dịch thanh toán, lịch sử điều chỉnh
+  thanh toán và phiếu thu đóng góp trên Swagger.
+
+### 23.4. Trạng thái sau phiên làm việc
+
+| Hạng mục | Kết quả |
 |---|---|
-| `auth` | AuthController, AuthService, AdminUser, AdminUserRepository, DTO, mapper |
-| `user` | AdminProfileController, AdminProfileService, DTO |
-| `apartment` | Controller, Entity, Repository, Service, Specification, DTO |
-| `resident` | Controller, Entity, Repository, Service, Mapper, Specification, DTO |
-| `residentrecord` | ResidentChange Controller/Entity/Repository/Service/Specification |
-| `residenceregistration` | ResidenceRecord Controller/Entity/Repository/Service/Specification |
-| `fee` | FeeType Controller/Entity/Repository/Service/Mapper, FeePrice, DTO |
-| `collection` | FeePeriod Controller/Entity/Repository/Service, DTO |
-| `security`, `config`, `common` | JWT/security, cấu hình, response, exception và tiện ích dùng chung |
+| Sửa lỗi SQL foreign key V5 | Hoàn thành |
+| `gradlew.bat clean build` | `BUILD SUCCESSFUL` |
+| Flyway V1–V6 | 6/6 migration có `success = true` |
+| Khởi động backend | Swagger UI truy cập được |
+| Kiểm tra danh sách bảng sau migration | Chưa thực hiện |
+| Kiểm thử API nghiệp vụ Dev 2 | Chưa thực hiện trong phiên này |
 
-Trong ZIP có 100 file Java production và 8 file Java test.
-Không suy ra rằng mọi chức năng trong các module đã hoàn tất chỉ từ
-việc có file source.
+**Điểm dừng công việc ngày 11/12/2026:** Tạm dừng sau khi xác nhận build thành công,
+Swagger UI hoạt động và Flyway V1–V6 đều được ghi nhận thành công. Khi tiếp tục,
+kiểm tra danh sách bảng thực tế trong PostgreSQL trước, sau đó mới bắt đầu kiểm thử
+API nghiệp vụ Dev 2. Không xem việc migration thành công là bằng chứng các API đã
+hoàn thiện hoặc đã được kiểm thử.
 
-### 22.3. Migration trong ZIP
+---
 
-Thư mục `src/main/resources/db/migration/` có:
+## 24. Nhật ký cập nhật Contribution và Statistics – Dev 2 (11/12/2026)
 
-- `V1__create_admin_user.sql` – tài khoản Admin.
-- `V2__create_apartment_resident.sql` – căn hộ, cư dân và liên kết
-  cư dân–căn hộ có lịch sử.
-- `V3__create_resident_records.sql` – biến động nhân khẩu và hồ sơ
-  tạm trú/tạm vắng.
-- `V4__create_fee_and_collection_period.sql` – loại khoản thu, đơn giá
-  và kỳ/đợt thu; owner ghi trong migration là Dev 2.
+> Phần này bổ sung theo `README_DEV2_UPDATE_2026-12-11.md`. Chỉ ghi nhận thay đổi
+> source thuộc Dev 2; không viết lại các nhật ký trước đó và không xem các thay đổi
+> này là bằng chứng migration V6 đã tương thích hoàn toàn với Entity.
 
-Các migration trong ZIP chứng minh file migration đã có trong source,
-không chứng minh V4 đã được áp dụng thành công lên database local.
-README Dev 2 ghi chi tiết phạm vi V4.
+### 24.1. Phạm vi thực hiện
 
-### 22.4. Test files và giới hạn xác minh
+Tiếp tục từ mục 10.6 của `README_DEV2_PROGRESS_CURRENT`, tập trung vào:
+- Kiểm tra và cập nhật `Contribution.java`.
+- Chuẩn hóa trạng thái đóng góp.
+- Bắt buộc xác định Admin ghi nhận đóng góp.
+- Điều chỉnh truy vấn thống kê.
+- Thay test scaffold bằng các unit test nghiệp vụ.
 
-- Dev 2: `FeeTypeServiceTest` có 9 `@Test`; `FeePeriodServiceTest`
-  có 8 `@Test`; hai file không có `@Disabled`.
-- Dev 1: các test Auth, Apartment, Resident, ResidentChange,
-  ResidenceRecord và application context vẫn là scaffold có `@Disabled`.
-- ZIP không cung cấp kết quả chạy Gradle build/test trong lần rà soát này.
-  Vì vậy chưa đánh dấu `BUILD SUCCESSFUL`, `TEST PASSED` hoặc API verified.
+Theo báo cáo Dev 2, không sửa migration V1–V7 và không thay đổi module Dev 1.
 
-Lệnh kiểm tra đề xuất tại `backend/demo`:
+### 24.2. Thay đổi source đã thực hiện
 
-```powershell
-.\gradlew.bat clean test
+**1. Trạng thái Contribution**
+
+- [x] Thêm enum `ContributionStatus` gồm `CONFIRMED` và `VOIDED`, theo CHECK
+  constraint trạng thái được báo cáo trong migration V6.
+- [x] Ánh xạ `Contribution.status` vào cột `trang_thai` với `NOT NULL`.
+- [x] Đặt trạng thái mặc định của đóng góp mới là `CONFIRMED` tại Entity và khi
+  tạo qua Service.
+
+**2. Admin ghi nhận đóng góp**
+
+- [x] Chuyển quan hệ `Contribution.recordedBy` thành bắt buộc
+  (`optional = false`, `nullable = false`), tương ứng với `admin_id NOT NULL`
+  trong V6.
+- [x] Loại bỏ cách bắt `BusinessException` rồi bỏ qua lỗi.
+- [x] Service lấy `CurrentUser.adminId()` và yêu cầu Admin phải tồn tại.
+- [x] Nếu không có Admin đăng nhập hoặc không tìm thấy Admin, giao dịch phải dừng
+  và không lưu Contribution.
+
+**3. Thống kê đóng góp**
+
+- [x] Điều chỉnh `ContributionRepository.statisticsByApartment()` chỉ tổng hợp
+  các bản ghi có trạng thái `CONFIRMED`.
+- [x] Bản ghi `VOIDED` không được cộng vào tổng tiền hoặc số hộ tham gia thống kê.
+
+### 24.3. Unit test đã bổ sung
+
+Test scaffold chỉ kiểm tra khởi tạo Service được thay bằng ba test nghiệp vụ:
+
+1. Tạo đóng góp hợp lệ: kiểm tra bản ghi được lưu với trạng thái `CONFIRMED` và
+   đúng Admin hiện tại.
+2. Không tìm thấy Admin: kiểm tra Service ném `NotFoundException` và không lưu dữ liệu.
+3. Không có Admin đăng nhập: kiểm tra lỗi xác thực không bị nuốt và không lưu dữ liệu.
+
+**Trạng thái chạy test:** Đã thử lệnh:
+
+```bash
+bash gradlew test --tests 'com.bluemoon.contribution.ContributionServiceTest'
 ```
 
-Chỉ ghi nhận kết quả sau khi chạy thực tế trên working tree và database
-được cấu hình phù hợp.
+Lệnh không chạy được vì Gradle Wrapper cần tải Gradle 9.9.3 từ `services.gradle.org`,
+nhưng môi trường thực hiện không phân giải được DNS/Internet (`UnknownHostException`).
 
-### 22.5. Điểm tiếp tục
+Do đó:
 
-1. Giữ package gốc `com.bluemoon` thống nhất giữa hai Developer.
-2. Dev 1 và Dev 2 rà soát API Contract/ERD và trách nhiệm sở hữu module.
-3. Chạy `clean test`, xử lý lỗi thực tế và ghi kết quả mới vào README.
-4. Xác minh V4 trên database dev và kiểm thử API FeeType/FeePrice/FeePeriod.
-5. Chỉ triển khai Receivable, Payment, Receipt, Contribution và Statistics
-   sau khi các phụ thuộc nghiệp vụ/API đã được thống nhất.
+- [ ] Chưa xác nhận compile thành công cho thay đổi Contribution.
+- [ ] Chưa xác nhận `ContributionServiceTest` chạy pass.
+- [ ] Không có kết quả `BUILD SUCCESSFUL` cho lần kiểm tra này.
+- [ ] Cần chạy lại trên máy phát triển có Gradle distribution và dependency cache.
+
+### 24.4. Các điểm chưa tương thích giữa Entity Contribution và migration V6
+
+Báo cáo Dev 2 xác định các khác biệt sau; giữ nguyên để hai Developer xem xét và
+thống nhất ERD/API Contract. Không tự ý sửa migration trong phạm vi cập nhật này.
+
+| Thành phần | Migration V6 | Entity hiện tại |
+|---|---|---|
+| Khóa/kỳ liên kết | `dot_dong_gop_id` | `ky_thu_id` |
+| Loại khoản thu | Không có `loai_khoan_thu_id` | Entity đang ánh xạ trường này |
+| Số tiền | `so_tien_dong_gop` | `so_tien_thuc_nhan` |
+| Ngày đóng góp | `ngay_dong_gop TIMESTAMP` | `LocalDate` |
+| Chiến dịch đóng góp | Có bảng `dot_dong_gop_tu_nguyen` | Chưa có Entity/Repository/Service quản lý chiến dịch riêng |
+
+**Kết luận:** Các thay đổi lần này mới xử lý trạng thái, Admin ghi nhận và điều kiện
+thống kê trong mô hình Java hiện tại. Chưa thể kết luận Entity Contribution đã tích
+hợp được với schema V6. Việc migration V6 đã được Flyway ghi nhận thành công ở mục
+23.3 chỉ xác nhận migration chạy thành công trên database được kiểm tra, không chứng
+minh mapping Entity–database tương thích khi chạy API Contribution.
+
+### 24.5. Danh sách file Dev 2 đã thay đổi
+
+- `src/main/java/com/bluemoon/contribution/entity/Contribution.java`
+- `src/main/java/com/bluemoon/contribution/entity/ContributionStatus.java` (mới)
+- `src/main/java/com/bluemoon/contribution/service/ContributionService.java`
+- `src/main/java/com/bluemoon/contribution/repository/ContributionRepository.java`
+- `src/test/java/com/bluemoon/contribution/ContributionServiceTest.java`
+
+### 24.6. Việc cần làm tiếp theo
+
+1. Chạy lại compile và `ContributionServiceTest` trên máy có Gradle distribution và
+   dependency cache; ghi nhận chính xác kết quả thực tế.
+2. Hai Developer thống nhất mô hình đóng góp: dùng `FeePeriod + FeeType` hay dùng
+   bảng campaign riêng.
+3. Sau khi ERD được duyệt, đồng bộ Entity và schema bằng migration mới nếu V6 đã
+   được chia sẻ/áp dụng; không sửa lịch sử migration đã chạy tùy tiện.
+4. Bổ sung integration test PostgreSQL cho truy vấn thống kê, xác nhận `VOIDED`
+   không được tính vào tổng tiền và số hộ tham gia.
+5. Tiếp tục đối chiếu Receipt với Payment, Contribution và schema V6.
+
+**Điểm cần ưu tiên khi tiếp tục Dev 2:** Chốt mô hình dữ liệu Contribution với Dev 1
+trước khi mở rộng API hoặc sửa migration. Sau đó xác minh mapping bằng integration
+test trên PostgreSQL; không đánh dấu Contribution hoàn tất chỉ dựa trên việc source
+đã được chỉnh sửa.
+
