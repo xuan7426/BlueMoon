@@ -9,6 +9,7 @@ import StatusBadge from '../../components/common/StatusBadge';
 import Pagination from '../../components/common/Pagination';
 import StateContainer from '../../components/common/StateContainer';
 import Modal from '../../components/common/Modal';
+import ResetFilterButton from '../../components/common/ResetFilterButton';
 
 const PAGE_SIZE = 10;
 
@@ -377,15 +378,19 @@ export default function ServiceFeesPage() {
               <option value="PARTIALLY_PAID">PARTIALLY_PAID</option>
               <option value="UNPAID">UNPAID</option>
             </select>
-            <button
-              type="button"
+            <ResetFilterButton
               onClick={() =>
                 setTrackFilters({ period: '', serviceType: '', status: '', keyword: '', page: 0 })
               }
-              className="h-9 px-3.5 text-sm font-medium text-[#475569] bg-white border border-[#E2E8F0] hover:bg-slate-50 rounded-[8px] transition"
-            >
-              Đặt lại
-            </button>
+              disabled={
+                !Boolean(
+                  trackFilters.period ||
+                    trackFilters.serviceType ||
+                    trackFilters.status ||
+                    trackFilters.keyword
+                )
+              }
+            />
           </div>
 
           <StateContainer
@@ -482,13 +487,16 @@ export default function ServiceFeesPage() {
                 <option value="INTERNET">Internet / Truyền hình</option>
                 <option value="CLEANING">Vệ sinh / Khác</option>
               </select>
-              <button
-                type="button"
-                onClick={() => setNoticeFilters({ keyword: '', period: '', serviceType: '', page: 0 })}
-                className="h-9 px-3.5 text-sm font-medium text-[#475569] bg-white border border-[#E2E8F0] hover:bg-slate-50 rounded-[8px] transition"
-              >
-                Đặt lại
-              </button>
+              <ResetFilterButton
+                onClick={() =>
+                  setNoticeFilters({ keyword: '', period: '', serviceType: '', page: 0 })
+                }
+                disabled={
+                  !Boolean(
+                    noticeFilters.keyword || noticeFilters.period || noticeFilters.serviceType
+                  )
+                }
+              />
             </div>
             <button
               type="button"

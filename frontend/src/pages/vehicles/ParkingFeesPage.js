@@ -7,6 +7,7 @@ import { formatDate, formatVND, VEHICLE_DEFAULT_RATES, VEHICLE_TYPE_LABELS } fro
 import StatusBadge from '../../components/common/StatusBadge';
 import Pagination from '../../components/common/Pagination';
 import StateContainer from '../../components/common/StateContainer';
+import ResetFilterButton from '../../components/common/ResetFilterButton';
 
 const PAGE_SIZE = 10;
 
@@ -279,15 +280,19 @@ export default function ParkingFeesPage() {
               <option value="PARTIALLY_PAID">PARTIALLY_PAID</option>
               <option value="UNPAID">UNPAID</option>
             </select>
-            <button
-              type="button"
+            <ResetFilterButton
               onClick={() =>
                 setTrackFilters({ period: '12/2026', vehicleType: '', status: '', keyword: '', page: 0 })
               }
-              className="h-9 px-3.5 text-sm font-medium text-[#475569] bg-white border border-[#E2E8F0] hover:bg-slate-50 rounded-[8px]"
-            >
-              Đặt lại
-            </button>
+              disabled={
+                !Boolean(
+                  trackFilters.period !== '12/2026' ||
+                    trackFilters.vehicleType ||
+                    trackFilters.status ||
+                    trackFilters.keyword
+                )
+              }
+            />
           </div>
 
           {/* Table */}

@@ -1,5 +1,240 @@
 const STORAGE_KEY = 'bluemoon_mock_db_v1';
 
+const createDefaultUsers = () => [
+  {
+    id: 'USR-0001',
+    username: 'root_admin',
+    password: '123',
+    fullName: 'Nguyễn Minh Quân',
+    gender: 'Nam',
+    cccd: '001085001122',
+    email: 'quan.nm@bluemoon.vn',
+    phone: '0904112233',
+    role: 'ROOT_ADMIN',
+    status: 'ACTIVE',
+    isSuccessor: false,
+    createdAt: '2026-02-01T09:00:00',
+    createdBy: 'SYSTEM',
+  },
+  {
+    id: 'USR-0002',
+    username: 'admin02',
+    password: '123',
+    fullName: 'Trần Thu Hà',
+    gender: 'Nữ',
+    cccd: '001190002233',
+    email: 'ha.tt@bluemoon.vn',
+    phone: '0912345678',
+    role: 'ADMIN',
+    status: 'ACTIVE',
+    isSuccessor: true,
+    createdAt: '2026-02-15T10:30:00',
+    createdBy: 'root_admin',
+  },
+  {
+    id: 'USR-0003',
+    username: 'admin03',
+    password: '123',
+    fullName: 'Vũ Quốc Bảo',
+    gender: 'Nam',
+    cccd: '001092003344',
+    email: 'bao.vq@bluemoon.vn',
+    phone: '0988776554',
+    role: 'ADMIN',
+    status: 'ACTIVE',
+    isSuccessor: false,
+    createdAt: '2026-03-10T14:00:00',
+    createdBy: 'root_admin',
+  },
+  {
+    id: 'USR-0004',
+    username: 'admin04',
+    password: '123',
+    fullName: 'Lê Thanh Mai',
+    gender: 'Nữ',
+    cccd: '001194004455',
+    email: 'mai.lt@bluemoon.vn',
+    phone: '0933445566',
+    role: 'ADMIN',
+    status: 'INACTIVE',
+    isSuccessor: false,
+    createdAt: '2026-04-02T08:15:00',
+    createdBy: 'root_admin',
+  },
+  {
+    id: 'USR-0005',
+    username: 'admin05',
+    password: '123',
+    fullName: 'Phạm Đức Mạnh',
+    gender: 'Nam',
+    cccd: '001089005566',
+    email: 'manh.pd@bluemoon.vn',
+    phone: '0977889900',
+    role: 'ADMIN',
+    status: 'LOCKED',
+    isSuccessor: false,
+    createdAt: '2026-05-12T16:45:00',
+    createdBy: 'root_admin',
+  },
+  {
+    id: 'USR-0006',
+    username: 'admin06',
+    password: '123',
+    fullName: 'Hoàng Ngọc Ánh',
+    gender: 'Nữ',
+    cccd: '001195006677',
+    email: 'anh.hn@bluemoon.vn',
+    phone: '0966554433',
+    role: 'ADMIN',
+    status: 'ACTIVE',
+    isSuccessor: false,
+    createdAt: '2026-07-20T09:20:00',
+    createdBy: 'root_admin',
+  },
+];
+
+const createDefaultSuccessionConfig = () => ({
+  rootAdminId: 'USR-0001',
+  successorId: 'USR-0002',
+  lastConfirmedAt: '2026-12-07T09:15:00',
+  designatedAt: '2026-11-01T14:20:00',
+  designatedBy: 'Nguyễn Minh Quân (root_admin)',
+});
+
+const createDefaultSuccessionReports = () => [
+  {
+    id: 'BC-024',
+    senderId: 'USR-0002',
+    senderName: 'Trần Thu Hà (admin02)',
+    rootAdminId: 'USR-0001',
+    rootAdminName: 'Nguyễn Minh Quân (root_admin)',
+    sentAt: '2026-12-08T08:30:00',
+    content: 'Báo cáo kiểm tra định kỳ tuần 1 tháng 12/2026. Đề nghị RootAdmin xác nhận hoạt động.',
+    status: 'PENDING',
+    confirmedAt: null,
+    confirmedBy: null,
+  },
+  {
+    id: 'BC-023',
+    senderId: 'USR-0003',
+    senderName: 'Vũ Quốc Bảo (admin03)',
+    rootAdminId: 'USR-0001',
+    rootAdminName: 'Nguyễn Minh Quân (root_admin)',
+    sentAt: '2026-12-01T09:00:00',
+    content: 'Xác nhận trạng thái hoạt động kỳ chốt sổ tháng 11/2026.',
+    status: 'CONFIRMED',
+    confirmedAt: '2026-12-01T10:12:00',
+    confirmedBy: 'Nguyễn Minh Quân (root_admin)',
+  },
+  {
+    id: 'BC-022',
+    senderId: 'USR-0002',
+    senderName: 'Trần Thu Hà (admin02)',
+    rootAdminId: 'USR-0001',
+    rootAdminName: 'Nguyễn Minh Quân (root_admin)',
+    sentAt: '2026-11-15T08:00:00',
+    content: 'Kiểm tra trạng thái hoạt động giữa tháng 11/2026.',
+    status: 'EXPIRED',
+    confirmedAt: null,
+    confirmedBy: null,
+  },
+];
+
+const createDefaultTransferHistory = () => [
+  {
+    id: 'TR-002',
+    transferredAt: '2026-08-15T00:00:05',
+    fromUser: 'Trần Quốc Hưng (admin_old)',
+    toUser: 'Nguyễn Minh Quân (root_admin)',
+    reason: 'Quá thời hạn 7 ngày không xác nhận hoạt động — Scheduler chuyển quyền tự động.',
+    triggerType: 'AUTO_SCHEDULER',
+  },
+  {
+    id: 'TR-001',
+    transferredAt: '2026-02-01T09:00:00',
+    fromUser: 'Hệ thống BlueMoon',
+    toUser: 'Trần Quốc Hưng (admin_old)',
+    reason: 'Khởi tạo tài khoản RootAdmin ban đầu và kích hoạt chu kỳ giám sát 7 ngày.',
+    triggerType: 'SYSTEM_INIT',
+  },
+];
+
+const createDefaultResidentChanges = () => [
+  {
+    id: 'BD-001',
+    apartmentCode: 'B301',
+    residentId: 'CD-0016',
+    residentName: 'Nguyễn Văn Hùng',
+    changeType: 'INCREASE',
+    changeDate: '2026-10-01',
+    reason: 'Chủ hộ mới chuyển đến nhận căn hộ B301.',
+    recordedBy: 'Nguyễn Minh Quân (root_admin)',
+    createdAt: '2026-10-01T08:15:00',
+  },
+  {
+    id: 'BD-002',
+    apartmentCode: 'A101',
+    residentId: 'CD-0013',
+    residentName: 'Phạm Thị Lan Anh',
+    changeType: 'RELATIONSHIP_CHANGE',
+    changeDate: '2026-06-15',
+    reason: 'Cập nhật quan hệ hộ gia đình với chủ hộ Lê Hoàng Nam.',
+    recordedBy: 'Trần Thu Hà (admin02)',
+    createdAt: '2026-06-15T14:20:00',
+  },
+];
+
+const createDefaultResidenceRecords = () => [
+  {
+    id: 'HS-001',
+    residentId: 'CD-0016',
+    residentName: 'Nguyễn Văn Hùng',
+    apartmentCode: 'B301',
+    type: 'TEMPORARY_RESIDENCE',
+    startDate: '2026-10-01',
+    endDate: '2027-04-01',
+    reason: 'Công tác dài hạn tại Hà Nội, đăng ký tạm trú theo quy định.',
+    status: 'ACTIVE',
+    createdAt: '2026-10-01T08:30:00',
+  },
+  {
+    id: 'HS-002',
+    residentId: 'CD-0013',
+    residentName: 'Phạm Thị Lan Anh',
+    apartmentCode: 'A101',
+    type: 'TEMPORARY_ABSENCE',
+    startDate: '2026-12-05',
+    endDate: '2026-12-25',
+    reason: 'Về quê thăm gia đình dịp cuối năm.',
+    status: 'ACTIVE',
+    createdAt: '2026-12-04T14:15:00',
+  },
+  {
+    id: 'HS-003',
+    residentId: 'CD-0014',
+    residentName: 'Trần Minh Tuấn',
+    apartmentCode: 'A102',
+    type: 'TEMPORARY_ABSENCE',
+    startDate: '2026-08-01',
+    endDate: '2026-08-20',
+    reason: 'Đi công tác nước ngoài 3 tuần.',
+    status: 'EXPIRED',
+    createdAt: '2026-07-30T10:00:00',
+  },
+  {
+    id: 'HS-004',
+    residentId: 'CD-0017',
+    residentName: 'Phạm Quang Huy',
+    apartmentCode: 'C402',
+    type: 'TEMPORARY_RESIDENCE',
+    startDate: '2026-09-10',
+    endDate: '2026-11-10',
+    reason: 'Khách lưu trú ngắn hạn.',
+    status: 'CANCELLED',
+    createdAt: '2026-09-09T09:20:00',
+  },
+];
+
 const createInitialState = () => ({
   parkingRates: {
     BIKE: 20000,
@@ -7,23 +242,32 @@ const createInitialState = () => ({
     CAR: 1200000,
   },
 
+  users: createDefaultUsers(),
+  successionConfig: createDefaultSuccessionConfig(),
+  successionReports: createDefaultSuccessionReports(),
+  transferHistory: createDefaultTransferHistory(),
+  passwordResetTokens: {},
+
   apartments: [
     { id: 1, code: 'A101', name: 'Căn hộ A101', floor: 1, area: 85.5, type: '2 Phòng ngủ', ownerName: 'Lê Hoàng Nam', status: 'IN_USE' },
     { id: 2, code: 'A102', name: 'Căn hộ A102', floor: 1, area: 72.0, type: '2 Phòng ngủ', ownerName: 'Trần Minh Tuấn', status: 'IN_USE' },
     { id: 3, code: 'B205', name: 'Căn hộ B205', floor: 2, area: 112.0, type: '3 Phòng ngủ', ownerName: 'Đỗ Thị Hồng Hạnh', status: 'IN_USE' },
-    { id: 4, code: 'B301', name: 'Căn hộ B301', floor: 3, area: 68.5, type: '1 Phòng ngủ +', ownerName: 'Nguyễn Văn Hùng', status: 'IN_USE' },
+    { id: 4, code: 'B301', name: 'Căn hộ B301', floor: 3, area: 68.5, type: '1 Phòng ngủ', ownerName: 'Nguyễn Văn Hùng', status: 'IN_USE' },
     { id: 5, code: 'C402', name: 'Căn hộ C402', floor: 4, area: 96.0, type: '3 Phòng ngủ', ownerName: 'Phạm Quang Huy', status: 'IN_USE' },
     { id: 6, code: 'C405', name: 'Căn hộ C405', floor: 4, area: 64.0, type: '1 Phòng ngủ', ownerName: '—', status: 'NOT_IN_USE' },
   ],
 
   residents: [
-    { id: 'CD-0012', fullName: 'Lê Hoàng Nam', dob: '1986-05-14', gender: 'Nam', cccd: '001086004821', phone: '0904123456', apartmentCode: 'A101', relationship: 'Chủ hộ', status: 'THUONG_TRU' },
-    { id: 'CD-0013', fullName: 'Phạm Thị Lan Anh', dob: '1989-09-22', gender: 'Nữ', cccd: '001189009312', phone: '0904654321', apartmentCode: 'A101', relationship: 'Vợ', status: 'THUONG_TRU' },
-    { id: 'CD-0014', fullName: 'Trần Minh Tuấn', dob: '1991-03-11', gender: 'Nam', cccd: '001091007731', phone: '0912889900', apartmentCode: 'A102', relationship: 'Chủ hộ', status: 'THUONG_TRU' },
-    { id: 'CD-0015', fullName: 'Đỗ Thị Hồng Hạnh', dob: '1984-11-08', gender: 'Nữ', cccd: '001184003322', phone: '0988776655', apartmentCode: 'B205', relationship: 'Chủ hộ', status: 'THUONG_TRU' },
-    { id: 'CD-0016', fullName: 'Nguyễn Văn Hùng', dob: '1993-07-19', gender: 'Nam', cccd: '001093001199', phone: '0936554433', apartmentCode: 'B301', relationship: 'Chủ hộ', status: 'TAM_TRU' },
-    { id: 'CD-0017', fullName: 'Phạm Quang Huy', dob: '1988-01-25', gender: 'Nam', cccd: '001088005544', phone: '0977221100', apartmentCode: 'C402', relationship: 'Chủ hộ', status: 'THUONG_TRU' },
+    { id: 'CD-0012', fullName: 'Lê Hoàng Nam', dob: '1986-05-14', gender: 'Nam', cccd: '001086004821', phone: '0904123456', address: 'P. A101 BlueMoon, Hà Nội', apartmentCode: 'A101', relationship: 'Chủ hộ', isOwner: true, status: 'THUONG_TRU' },
+    { id: 'CD-0013', fullName: 'Phạm Thị Lan Anh', dob: '1989-09-22', gender: 'Nữ', cccd: '001189009312', phone: '0904654321', address: 'P. A101 BlueMoon, Hà Nội', apartmentCode: 'A101', relationship: 'Vợ', isOwner: false, status: 'THUONG_TRU' },
+    { id: 'CD-0014', fullName: 'Trần Minh Tuấn', dob: '1991-03-11', gender: 'Nam', cccd: '001091007731', phone: '0912889900', address: 'P. A102 BlueMoon, Hà Nội', apartmentCode: 'A102', relationship: 'Chủ hộ', isOwner: true, status: 'THUONG_TRU' },
+    { id: 'CD-0015', fullName: 'Đỗ Thị Hồng Hạnh', dob: '1984-11-08', gender: 'Nữ', cccd: '001184003322', phone: '0988776655', address: 'P. B205 BlueMoon, Hà Nội', apartmentCode: 'B205', relationship: 'Chủ hộ', isOwner: true, status: 'THUONG_TRU' },
+    { id: 'CD-0016', fullName: 'Nguyễn Văn Hùng', dob: '1993-07-19', gender: 'Nam', cccd: '001093001199', phone: '0936554433', address: 'P. B301 BlueMoon, Hà Nội', apartmentCode: 'B301', relationship: 'Chủ hộ', isOwner: true, status: 'TAM_TRU' },
+    { id: 'CD-0017', fullName: 'Phạm Quang Huy', dob: '1988-01-25', gender: 'Nam', cccd: '001088005544', phone: '0977221100', address: 'P. C402 BlueMoon, Hà Nội', apartmentCode: 'C402', relationship: 'Chủ hộ', isOwner: true, status: 'THUONG_TRU' },
   ],
+
+  residentChanges: createDefaultResidentChanges(),
+  residenceRecords: createDefaultResidenceRecords(),
 
   // UC20 - UC22: Danh mục khoản thu
   fees: [
@@ -779,6 +1023,39 @@ export function getMockDb() {
     } else {
       if (!memoryCache.parkingRates) {
         memoryCache.parkingRates = { BIKE: 20000, MOTORBIKE: 70000, CAR: 1200000 };
+      }
+      if (!Array.isArray(memoryCache.users)) {
+        memoryCache.users = createDefaultUsers();
+      }
+      if (!memoryCache.successionConfig) {
+        memoryCache.successionConfig = createDefaultSuccessionConfig();
+      }
+      if (!Array.isArray(memoryCache.successionReports)) {
+        memoryCache.successionReports = createDefaultSuccessionReports();
+      }
+      if (!Array.isArray(memoryCache.transferHistory)) {
+        memoryCache.transferHistory = createDefaultTransferHistory();
+      }
+      if (!memoryCache.passwordResetTokens) {
+        memoryCache.passwordResetTokens = {};
+      }
+      if (!Array.isArray(memoryCache.residentChanges)) {
+        memoryCache.residentChanges = createDefaultResidentChanges();
+      }
+      if (!Array.isArray(memoryCache.residenceRecords)) {
+        memoryCache.residenceRecords = createDefaultResidenceRecords();
+      }
+      if (Array.isArray(memoryCache.apartments)) {
+        memoryCache.apartments = memoryCache.apartments.map((a) =>
+          a.type === '1 Phòng ngủ +' ? { ...a, type: '1 Phòng ngủ' } : a
+        );
+      }
+      if (Array.isArray(memoryCache.residents)) {
+        memoryCache.residents = memoryCache.residents.map((r) => ({
+          address: `P. ${r.apartmentCode} BlueMoon, Hà Nội`,
+          isOwner: r.relationship === 'Chủ hộ',
+          ...r,
+        }));
       }
       if (Array.isArray(memoryCache.fees)) {
         memoryCache.fees = memoryCache.fees.map((f) =>

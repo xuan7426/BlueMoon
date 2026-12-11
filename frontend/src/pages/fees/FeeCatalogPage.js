@@ -15,6 +15,7 @@ import Pagination from '../../components/common/Pagination';
 import StateContainer from '../../components/common/StateContainer';
 import Modal from '../../components/common/Modal';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
+import ResetFilterButton from '../../components/common/ResetFilterButton';
 
 const PAGE_SIZE = 10;
 
@@ -249,13 +250,10 @@ export default function FeeCatalogPage() {
           <option value="ACTIVE">Đang áp dụng (ACTIVE)</option>
           <option value="INACTIVE">Ngừng áp dụng (INACTIVE)</option>
         </select>
-        <button
-          type="button"
+        <ResetFilterButton
           onClick={() => setFilters({ keyword: '', status: '', calculationMethod: '', page: 0 })}
-          className="h-9 px-3.5 text-sm font-medium text-[#475569] bg-white border border-[#E2E8F0] hover:bg-slate-50 rounded-[8px] transition"
-        >
-          Đặt lại
-        </button>
+          disabled={!Boolean(filters.keyword || filters.status || filters.calculationMethod)}
+        />
       </div>
 
       {/* Table */}

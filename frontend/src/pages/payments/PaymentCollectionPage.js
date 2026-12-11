@@ -8,6 +8,7 @@ import { formatVND } from '../../utils/formatters';
 import StatusBadge from '../../components/common/StatusBadge';
 import StateContainer from '../../components/common/StateContainer';
 import ReceiptModal from '../../components/common/ReceiptModal';
+import ResetFilterButton from '../../components/common/ResetFilterButton';
 
 export default function PaymentCollectionPage() {
   const { showToast, currentUser } = useApp();
@@ -173,15 +174,20 @@ export default function PaymentCollectionPage() {
           <option value="PARTIALLY_PAID">PARTIALLY_PAID (Một phần)</option>
           <option value="PAID">PAID (Đã đủ)</option>
         </select>
-        <button
-          type="button"
+        <ResetFilterButton
           onClick={() =>
             setFilters({ apartmentCode: '', ownerName: '', periodName: '', feeName: '', status: '' })
           }
-          className="h-9 px-3 text-sm font-medium text-[#475569] bg-white border border-[#E2E8F0] hover:bg-slate-50 rounded-[8px] transition"
-        >
-          Đặt lại
-        </button>
+          disabled={
+            !Boolean(
+              filters.apartmentCode ||
+                filters.ownerName ||
+                filters.periodName ||
+                filters.feeName ||
+                filters.status
+            )
+          }
+        />
       </div>
 
       {/* 2-Column POS Layout */}

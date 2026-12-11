@@ -10,6 +10,7 @@ import Pagination from '../../components/common/Pagination';
 import StateContainer from '../../components/common/StateContainer';
 import Modal from '../../components/common/Modal';
 import ReceiptModal from '../../components/common/ReceiptModal';
+import ResetFilterButton from '../../components/common/ResetFilterButton';
 
 const PAGE_SIZE = 10;
 
@@ -153,13 +154,21 @@ export default function PaymentHistoryPage() {
           title="Ngày thanh toán"
           className="h-9 px-3 text-sm border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:border-[#0D9488]"
         />
-        <button
-          type="button"
+        <ResetFilterButton
           onClick={resetFilters}
-          className="h-9 px-3 text-sm font-medium text-[#475569] bg-white border border-[#E2E8F0] hover:bg-slate-50 rounded-[8px] transition"
-        >
-          Đặt lại
-        </button>
+          disabled={
+            !Boolean(
+              filters.apartmentCode ||
+                filters.residentName ||
+                filters.feeName ||
+                filters.periodName ||
+                filters.paymentMethod ||
+                filters.paymentDate ||
+                filters.status
+            )
+          }
+          className="w-full"
+        />
       </div>
 
       {/* History Table */}

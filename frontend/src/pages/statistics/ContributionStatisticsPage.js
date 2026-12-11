@@ -6,6 +6,7 @@ import { formatDate, formatDateTime, formatVND, PAYMENT_METHOD_LABELS } from '..
 import StatusBadge from '../../components/common/StatusBadge';
 import StateContainer from '../../components/common/StateContainer';
 import Modal from '../../components/common/Modal';
+import ResetFilterButton from '../../components/common/ResetFilterButton';
 
 export default function ContributionStatisticsPage() {
   const { showToast } = useApp();
@@ -151,13 +152,12 @@ export default function ContributionStatisticsPage() {
             className="h-9 px-3 text-sm text-[#0F172A] border border-[#E2E8F0] rounded-[8px]"
           />
         </div>
-        <button
-          type="button"
+        <ResetFilterButton
           onClick={() => setFilters({ keyword: '', status: '', fromDate: '', toDate: '' })}
-          className="h-9 px-3.5 text-sm font-medium text-[#475569] bg-white border border-[#E2E8F0] hover:bg-slate-50 rounded-[8px]"
-        >
-          Đặt lại
-        </button>
+          disabled={
+            !Boolean(filters.keyword || filters.status || filters.fromDate || filters.toDate)
+          }
+        />
       </div>
 
       {/* Programs Table */}

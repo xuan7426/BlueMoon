@@ -1,5 +1,11 @@
 import React from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
+import AdminAccountsPage from './pages/admin/AdminAccountsPage';
+import SuccessionPage from './pages/admin/SuccessionPage';
+import ApartmentsPage from './pages/apartments/ApartmentsPage';
+import ResidentsPage from './pages/residents/ResidentsPage';
+import ResidentChangesPage from './pages/residents/ResidentChangesPage';
+import ResidenceRecordsPage from './pages/residents/ResidenceRecordsPage';
 import FeeCatalogPage from './pages/fees/FeeCatalogPage';
 import FeePeriodBillingPage from './pages/fees/FeePeriodBillingPage';
 import PaymentCollectionPage from './pages/payments/PaymentCollectionPage';
@@ -15,6 +21,14 @@ export default function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<Navigate to="/statistics/fees" replace />} />
+      {/* UC05 - UC11 */}
+      <Route path="/admin-accounts" element={<AdminAccountsPage />} />
+      <Route path="/succession" element={<SuccessionPage />} />
+      {/* UC12 - UC19 */}
+      <Route path="/apartments" element={<ApartmentsPage />} />
+      <Route path="/residents" element={<ResidentsPage />} />
+      <Route path="/resident-changes" element={<ResidentChangesPage />} />
+      <Route path="/residence-records" element={<ResidenceRecordsPage />} />
       {/* UC20 - UC23 */}
       <Route path="/fees" element={<FeeCatalogPage />} />
       <Route path="/fee-periods" element={<FeePeriodBillingPage />} />

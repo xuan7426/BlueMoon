@@ -64,3 +64,25 @@ export const SERVICE_TYPE_LABELS = {
   INTERNET: 'Internet / Truyền hình',
   CLEANING: 'Vệ sinh / Dịch vụ khác',
 };
+
+export const RESIDENCE_TYPE_LABELS = {
+  TEMPORARY_RESIDENCE: 'Tạm trú',
+  TEMPORARY_ABSENCE: 'Tạm vắng',
+};
+
+export const RESIDENT_CHANGE_TYPE_LABELS = {
+  INCREASE: 'Tăng nhân khẩu (Chuyển đến)',
+  DECREASE: 'Giảm nhân khẩu (Chuyển đi)',
+  RELATIONSHIP_CHANGE: 'Thay đổi quan hệ chủ hộ',
+};
+
+export const RESIDENT_STATUS_LABELS = {
+  THUONG_TRU: 'Thường trú',
+  TAM_TRU: 'Tạm trú',
+  CHUYEN_DI: 'Đã chuyển đi',
+};
+
+export const APARTMENT_STATUS_LABELS = {
+  IN_USE: 'Đang sử dụng',
+  NOT_IN_USE: 'Chưa sử dụng',
+};

@@ -1,15 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
+  ArrowLeftRight,
   BarChart3,
+  Building2,
   Calculator,
   Car,
   ChevronDown,
   ChevronRight,
   Database,
+  FileCheck2,
   FileSpreadsheet,
   HandHeart,
   History,
+  KeyRound,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
@@ -17,10 +21,17 @@ import {
   Receipt,
   RefreshCw,
   Search,
+  ShieldCheck,
+  UserCog,
+  UserRound,
+  Users,
   Zap,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { searchStatsService } from '../../services/searchStatsService';
+import ProfileModal from '../auth/ProfileModal';
+import ChangePasswordModal from '../auth/ChangePasswordModal';
+import ConfirmDialog from '../common/ConfirmDialog';
 
 const NAV_GROUPS = [
   {
@@ -29,6 +40,15 @@ const NAV_GROUPS = [
       { to: '/statistics/fees', label: 'Thống kê thu phí', icon: BarChart3 },
       { to: '/statistics/contributions', label: 'Đóng góp tự nguyện', icon: HandHeart },
       { to: '/search', label: 'Tra cứu tổng hợp', icon: Search },
+    ],
+  },
+  {
+    title: 'Căn hộ & Cư dân',
+    items: [
+      { to: '/apartments', label: 'Quản lý căn hộ', icon: Building2 },
+      { to: '/residents', label: 'Quản lý cư dân', icon: Users },
+      { to: '/resident-changes', label: 'Biến động nhân khẩu', icon: ArrowLeftRight },
+      { to: '/residence-records', label: 'Tạm trú & Tạm vắng', icon: FileCheck2 },
     ],
   },
   {
@@ -48,9 +68,27 @@ const NAV_GROUPS = [
       { to: '/service-fees', label: 'Phí dịch vụ & Chỉ số', icon: Zap },
     ],
   },
+  {
+    title: 'Quản trị hệ thống',
+    items: [
+      {
+        to: '/admin-accounts',
+        label: 'Tài khoản Admin',
+        icon: UserCog,
+        roles: ['ROOT_ADMIN'],
+      },
+      { to: '/succession', label: 'Kế nhiệm RootAdmin', icon: ShieldCheck },
+    ],
+  },
 ];
 
 const ROUTE_TITLES = {
+  '/admin-accounts': 'Quản lý tài khoản Admin',
+  '/succession': 'Cơ chế kế nhiệm & Báo cáo kiểm tra',
+  '/apartments': 'Quản lý danh sách căn hộ',
+  '/residents': 'Quản lý hồ sơ cư dân',
+  '/resident-changes': 'Biến động nhân khẩu hộ gia đình',
+  '/residence-records': 'Quản lý tạm trú & tạm vắng',
   '/fees': 'Danh mục khoản thu',
   '/fee-periods': 'Lập danh sách phí phải đóng',
   '/payments/collect': 'Ghi nhận thu phí & Biên lai',
@@ -66,6 +104,9 @@ const ROUTE_TITLES = {
 export default function AppShell({ children }) {
   const [collapsed, setCollapsed] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [changePwdOpen, setChangePwdOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [quickQuery, setQuickQuery] = useState('');
   const [quickResults, setQuickResults] = useState(null);
   const [quickOpen, setQuickOpen] = useState(false);
@@ -159,35 +200,41 @@ export default function AppShell({ children }) {
 
           {/* Navigation Menu */}
           <nav className="p-3 space-y-4">
-            {NAV_GROUPS.map((group) => (
-              <div key={group.title} className="space-y-1">
-                {!collapsed && (
-                  <div className="px-3 pt-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
-                    {group.title}
-                  </div>
-                )}
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      title={collapsed ? item.label : undefined}
-                      className={({ isActive }) =>
-                        `w-full flex items-center gap-3 px-3 py-2 rounded-[8px] text-[13px] transition ${
-                          isActive
-                            ? 'bg-[#F0FDFA] text-[#0D9488] font-semibold'
-                            : 'text-[#475569] font-medium hover:bg-slate-50 hover:text-[#0F172A]'
-                        }`
-                      }
-                    >
-                      <Icon className="w-4 h-4 shrink-0" />
-                      {!collapsed && <span className="truncate">{item.label}</span>}
-                    </NavLink>
-                  );
-                })}
-              </div>
-            ))}
+            {NAV_GROUPS.map((group) => {
+              const visibleItems = group.items.filter(
+                (item) => !item.roles || item.roles.includes(currentUser?.role)
+              );
+              if (visibleItems.length === 0) return null;
+              return (
+                <div key={group.title} className="space-y-1">
+                  {!collapsed && (
+                    <div className="px-3 pt-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+                      {group.title}
+                    </div>
+                  )}
+                  {visibleItems.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <NavLink
+                        key={item.to}
+                        to={item.to}
+                        title={collapsed ? item.label : undefined}
+                        className={({ isActive }) =>
+                          `w-full flex items-center gap-3 px-3 py-2 rounded-[8px] text-[13px] transition ${
+                            isActive
+                              ? 'bg-[#F0FDFA] text-[#0D9488] font-semibold'
+                              : 'text-[#475569] font-medium hover:bg-slate-50 hover:text-[#0F172A]'
+                          }`
+                        }
+                      >
+                        <Icon className="w-4 h-4 shrink-0" />
+                        {!collapsed && <span className="truncate">{item.label}</span>}
+                      </NavLink>
+                    );
+                  })}
+                </div>
+              );
+            })}
           </nav>
         </div>
 
@@ -254,7 +301,7 @@ export default function AppShell({ children }) {
                       type="button"
                       onClick={() => {
                         setQuickOpen(false);
-                        navigate(`/search?q=${encodeURIComponent(a.code)}`);
+                        navigate(`/apartments?detail=${encodeURIComponent(a.code)}`);
                       }}
                       className="w-full text-left px-2.5 py-2 rounded-[6px] hover:bg-[#F0FDFA] flex items-center justify-between"
                     >
@@ -344,6 +391,29 @@ export default function AppShell({ children }) {
                     type="button"
                     onClick={() => {
                       setUserMenuOpen(false);
+                      setProfileOpen(true);
+                    }}
+                    className="w-full px-3.5 py-2 text-left text-xs text-[#0F172A] hover:bg-[#F0FDFA] hover:text-[#0D9488] flex items-center gap-2"
+                  >
+                    <UserRound className="w-3.5 h-3.5" />
+                    <span>Thông tin cá nhân</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      setChangePwdOpen(true);
+                    }}
+                    className="w-full px-3.5 py-2 text-left text-xs text-[#0F172A] hover:bg-[#F0FDFA] hover:text-[#0D9488] flex items-center gap-2"
+                  >
+                    <KeyRound className="w-3.5 h-3.5" />
+                    <span>Đổi mật khẩu</span>
+                  </button>
+                  <div className="my-1 border-t border-[#F1F5F9]" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUserMenuOpen(false);
                       toggleApiMode();
                     }}
                     className="w-full px-3.5 py-2 text-left text-xs text-[#0F172A] hover:bg-[#F0FDFA] hover:text-[#0D9488] flex items-center justify-between gap-2"
@@ -373,7 +443,7 @@ export default function AppShell({ children }) {
                     type="button"
                     onClick={() => {
                       setUserMenuOpen(false);
-                      logout();
+                      setLogoutConfirmOpen(true);
                     }}
                     className="w-full px-3.5 py-2 text-left text-xs text-[#DC2626] hover:bg-[#FEF2F2] flex items-center gap-2 font-medium"
                   >
@@ -389,6 +459,31 @@ export default function AppShell({ children }) {
         {/* MAIN WORKSPACE */}
         <main className="flex-1 p-6 max-w-[1440px] w-full mx-auto">{children}</main>
       </div>
+
+      {/* Header Profile & Password Modals + Logout Confirm */}
+      <ProfileModal open={profileOpen} onClose={() => setProfileOpen(false)} />
+      <ChangePasswordModal open={changePwdOpen} onClose={() => setChangePwdOpen(false)} />
+      <ConfirmDialog
+        open={logoutConfirmOpen}
+        danger
+        title="Xác nhận đăng xuất"
+        description="Bạn có chắc chắn muốn kết thúc phiên làm việc hiện tại trên hệ thống BlueMoon?"
+        details={
+          currentUser
+            ? [
+                { label: 'Tài khoản', value: currentUser.username },
+                { label: 'Họ và tên', value: currentUser.fullName || '—' },
+                { label: 'Vai trò', value: currentUser.role },
+              ]
+            : []
+        }
+        confirmLabel="Đăng xuất"
+        onConfirm={() => {
+          setLogoutConfirmOpen(false);
+          logout();
+        }}
+        onClose={() => setLogoutConfirmOpen(false)}
+      />
     </div>
   );
 }

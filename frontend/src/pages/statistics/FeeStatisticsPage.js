@@ -4,6 +4,7 @@ import { searchStatsService } from '../../services/searchStatsService';
 import { useFeePeriods } from '../../hooks/useFeePeriods';
 import { formatVND } from '../../utils/formatters';
 import StateContainer from '../../components/common/StateContainer';
+import ResetFilterButton from '../../components/common/ResetFilterButton';
 
 export default function FeeStatisticsPage() {
   const { periodOptions } = useFeePeriods();
@@ -108,6 +109,20 @@ export default function FeeStatisticsPage() {
             <option value="PARTIALLY_PAID">PARTIALLY_PAID</option>
             <option value="UNPAID">UNPAID</option>
           </select>
+          <ResetFilterButton
+            onClick={() =>
+              setFilters({ period: '', categoryType: '', status: '', fromDate: '', toDate: '' })
+            }
+            disabled={
+              !Boolean(
+                filters.period ||
+                  filters.categoryType ||
+                  filters.status ||
+                  filters.fromDate ||
+                  filters.toDate
+              )
+            }
+          />
         </div>
       </div>
 

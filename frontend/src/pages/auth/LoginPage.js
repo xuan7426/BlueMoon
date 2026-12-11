@@ -1,20 +1,38 @@
 import React, { useState } from 'react';
-import { AlertCircle, ArrowRight, Database, Eye, EyeOff } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, Database, Eye, EyeOff } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { MOCK_ADMIN_ACCOUNTS } from '../../services/authService';
+import { authService, MOCK_ADMIN_ACCOUNTS } from '../../services/authService';
 
 export default function LoginPage() {
-  const { login, mockMode, toggleApiMode } = useApp();
+  const { login, mockMode, toggleApiMode, showToast } = useApp();
 
+  const [step, setStep] = useState('login'); // 'login' | 'forgot' | 'reset'
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+
+  // Forgot & Reset Password state
+  const [forgotUsername, setForgotUsername] = useState('');
+  const [forgotCccd, setForgotCccd] = useState('');
+  const [resetToken, setResetToken] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+
   const [errorMsg, setErrorMsg] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = async (e) => {
+  const switchStep = (nextStep) => {
+    setStep(nextStep);
+    setErrorMsg('');
+    setSuccessMsg('');
+  };
+
+  const handleSubmitLogin = async (e) => {
     e.preventDefault();
     setErrorMsg('');
+    setSuccessMsg('');
     setSubmitting(true);
     try {
       await login({ username, password });
@@ -25,10 +43,64 @@ export default function LoginPage() {
     }
   };
 
+  const handleRequestReset = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setSuccessMsg('');
+    setSubmitting(true);
+    try {
+      const res = await authService.requestPasswordReset({
+        username: forgotUsername,
+        cccd: forgotCccd,
+      });
+      setResetToken(res?.resetToken || res?.token || '');
+      setNewPassword('');
+      setConfirmPassword('');
+      switchStep('reset');
+    } catch (err) {
+      setErrorMsg(err.message || 'Xác thực thông tin thất bại.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleConfirmReset = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    if (newPassword !== confirmPassword) {
+      setErrorMsg('Mật khẩu xác nhận không trùng khớp.');
+      return;
+    }
+    if (newPassword.length < 6) {
+      setErrorMsg('Mật khẩu không đáp ứng điều kiện bảo mật (tối thiểu 6 ký tự).');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await authService.confirmPasswordReset({
+        resetToken,
+        newPassword,
+        confirmPassword,
+      });
+      showToast('Đặt lại mật khẩu thành công! Vui lòng đăng nhập bằng mật khẩu mới.');
+      setUsername(forgotUsername);
+      setPassword('');
+      setResetToken('');
+      setStep('login');
+      setSuccessMsg('Đặt lại mật khẩu thành công. Bạn có thể đăng nhập bằng mật khẩu mới.');
+    } catch (err) {
+      setErrorMsg(err.message || 'Không thể đặt lại mật khẩu.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const fillMockAccount = (acc) => {
     setUsername(acc.username);
     setPassword(acc.password);
     setErrorMsg('');
+    setSuccessMsg('');
   };
 
   return (
@@ -49,9 +121,25 @@ export default function LoginPage() {
           <span className="text-xs font-semibold tracking-widest uppercase text-[#0D9488] mb-1">
             BlueMoon Residence
           </span>
-          <h1 className="text-[22px] font-semibold text-[#0F172A] tracking-tight">Đăng nhập hệ thống</h1>
-          <p className="text-sm text-[#64748B] mt-1">Cổng quản trị vận hành & thu phí cư dân</p>
+          <h1 className="text-[22px] font-semibold text-[#0F172A] tracking-tight">
+            {step === 'login' && 'Đăng nhập hệ thống'}
+            {step === 'forgot' && 'Xác thực thông tin cá nhân'}
+            {step === 'reset' && 'Đặt lại mật khẩu'}
+          </h1>
+          <p className="text-sm text-[#64748B] mt-1">
+            {step === 'login' && 'Cổng quản trị vận hành & thu phí cư dân'}
+            {step === 'forgot' && 'Nhập Username và số CCCD để khôi phục mật khẩu'}
+            {step === 'reset' && 'Thiết lập mật khẩu mới cho tài khoản của bạn'}
+          </p>
         </div>
+
+        {/* Success Alert */}
+        {successMsg && (
+          <div className="mb-5 p-3 rounded-[8px] bg-[#ECFDF5] border border-emerald-200 flex items-start gap-2.5 text-xs text-[#059669]">
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{successMsg}</span>
+          </div>
+        )}
 
         {/* Error Alert */}
         {errorMsg && (
@@ -61,57 +149,191 @@ export default function LoginPage() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-[13px] font-medium text-[#0F172A] mb-1.5">
-              Username <span className="text-[#DC2626]">*</span>
-            </label>
-            <input
-              type="text"
-              required
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="Nhập tên đăng nhập..."
-              className="w-full h-10 px-3.5 text-sm bg-white border border-[#E2E8F0] rounded-[8px] text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-100 transition"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[13px] font-medium text-[#0F172A] mb-1.5">
-              Password <span className="text-[#DC2626]">*</span>
-            </label>
-            <div className="relative">
+        {/* STEP 1: LOGIN */}
+        {step === 'login' && (
+          <form onSubmit={handleSubmitLogin} className="space-y-4">
+            <div>
+              <label className="block text-[13px] font-medium text-[#0F172A] mb-1.5">
+                Username <span className="text-[#DC2626]">*</span>
+              </label>
               <input
-                type={showPassword ? 'text' : 'password'}
+                type="text"
                 required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Nhập mật khẩu..."
-                className="w-full h-10 pl-3.5 pr-10 text-sm bg-white border border-[#E2E8F0] rounded-[8px] text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-100 transition"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="Nhập tên đăng nhập..."
+                className="w-full h-10 px-3.5 text-sm bg-white border border-[#E2E8F0] rounded-[8px] text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-100 transition"
               />
-              <button
-                type="button"
-                onClick={() => setShowPassword((s) => !s)}
-                title="Hiển thị mật khẩu"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#0F172A] p-1"
-              >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
             </div>
-          </div>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full h-10 bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-medium rounded-[8px] transition flex items-center justify-center gap-2 disabled:opacity-60"
-          >
-            <span>{submitting ? 'Đang xác thực...' : 'Đăng nhập'}</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </form>
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-[13px] font-medium text-[#0F172A]">
+                  Password <span className="text-[#DC2626]">*</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgotUsername(username);
+                    setForgotCccd('');
+                    switchStep('forgot');
+                  }}
+                  className="text-xs font-medium text-[#0D9488] hover:underline"
+                >
+                  Quên mật khẩu?
+                </button>
+              </div>
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Nhập mật khẩu..."
+                  className="w-full h-10 pl-3.5 pr-10 text-sm bg-white border border-[#E2E8F0] rounded-[8px] text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-100 transition"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((s) => !s)}
+                  title="Hiển thị mật khẩu"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#0F172A] p-1"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full h-10 bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-medium rounded-[8px] transition flex items-center justify-center gap-2 disabled:opacity-60"
+            >
+              <span>{submitting ? 'Đang xác thực...' : 'Đăng nhập'}</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </form>
+        )}
+
+        {/* STEP 2: FORGOT PASSWORD (VERIFY USERNAME + CCCD) */}
+        {step === 'forgot' && (
+          <form onSubmit={handleRequestReset} className="space-y-4">
+            <div>
+              <label className="block text-[13px] font-medium text-[#0F172A] mb-1.5">
+                Username <span className="text-[#DC2626]">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={forgotUsername}
+                onChange={(e) => setForgotUsername(e.target.value)}
+                placeholder="Nhập tên đăng nhập..."
+                className="w-full h-10 px-3.5 text-sm bg-white border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-100"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[13px] font-medium text-[#0F172A] mb-1.5">
+                CCCD <span className="text-[#DC2626]">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={forgotCccd}
+                onChange={(e) => setForgotCccd(e.target.value)}
+                placeholder="Nhập số căn cước công dân..."
+                className="w-full h-10 px-3.5 text-sm tabular-nums bg-white border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-100"
+              />
+            </div>
+
+            {mockMode && (
+              <p className="text-[11px] text-[#64748B]">
+                Gợi ý CCCD mẫu: <code>root_admin</code> → <code>001085001122</code> • <code>admin02</code> →{' '}
+                <code>001190002233</code>
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full h-10 bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-medium rounded-[8px] transition flex items-center justify-center gap-2 disabled:opacity-60"
+            >
+              <span>{submitting ? 'Đang kiểm tra...' : 'Xác nhận'}</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => switchStep('login')}
+              className="w-full h-9 text-xs font-medium text-[#475569] hover:text-[#0F172A] flex items-center justify-center gap-1.5"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Quay lại trang đăng nhập</span>
+            </button>
+          </form>
+        )}
+
+        {/* STEP 3: RESET PASSWORD */}
+        {step === 'reset' && (
+          <form onSubmit={handleConfirmReset} className="space-y-4">
+            <div>
+              <label className="block text-[13px] font-medium text-[#0F172A] mb-1.5">
+                Mật khẩu mới <span className="text-[#DC2626]">*</span>
+              </label>
+              <div className="relative">
+                <input
+                  type={showNewPassword ? 'text' : 'password'}
+                  required
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Nhập mật khẩu mới (tối thiểu 6 ký tự)..."
+                  className="w-full h-10 pl-3.5 pr-10 text-sm bg-white border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-100"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword((s) => !s)}
+                  title="Hiển thị mật khẩu"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#0F172A] p-1"
+                >
+                  {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[13px] font-medium text-[#0F172A] mb-1.5">
+                Xác nhận mật khẩu <span className="text-[#DC2626]">*</span>
+              </label>
+              <input
+                type={showNewPassword ? 'text' : 'password'}
+                required
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Nhập lại mật khẩu mới..."
+                className="w-full h-10 px-3.5 text-sm bg-white border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-100"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full h-10 bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-medium rounded-[8px] transition flex items-center justify-center gap-2 disabled:opacity-60"
+            >
+              <span>{submitting ? 'Đang cập nhật...' : 'Xác nhận đặt lại mật khẩu'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => switchStep('login')}
+              className="w-full h-9 text-xs font-medium text-[#475569] hover:text-[#0F172A] flex items-center justify-center gap-1.5"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Quay lại</span>
+            </button>
+          </form>
+        )}
 
         {/* Mock Quick Accounts Helper */}
-        {mockMode && (
+        {mockMode && step === 'login' && (
           <div className="mt-5 pt-4 border-t border-[#E2E8F0] space-y-2">
             <div className="text-[11px] font-medium text-[#64748B]">
               Tài khoản mẫu kiểm thử (mật khẩu: <code className="text-[#0F172A]">123</code>):

@@ -5,6 +5,7 @@ import { searchStatsService } from '../../services/searchStatsService';
 import { formatDateTime, formatVND, VEHICLE_TYPE_LABELS } from '../../utils/formatters';
 import StatusBadge from '../../components/common/StatusBadge';
 import StateContainer from '../../components/common/StateContainer';
+import ResetFilterButton from '../../components/common/ResetFilterButton';
 
 const CATEGORY_OPTIONS = [
   { key: 'APARTMENTS', label: 'Căn hộ', icon: Building2 },
@@ -99,17 +100,15 @@ export default function GlobalSearchPage() {
           >
             Tìm kiếm
           </button>
-          <button
-            type="button"
+          <ResetFilterButton
             onClick={() => {
               setKeyword('');
               setSelectedCategories(CATEGORY_OPTIONS.map((c) => c.key));
               setSearchParams({});
             }}
-            className="h-10 px-4 bg-white border border-[#E2E8F0] hover:bg-slate-50 text-[#475569] text-sm font-medium rounded-[8px] transition"
-          >
-            Đặt lại
-          </button>
+            disabled={!Boolean(keyword || selectedCategories.length !== CATEGORY_OPTIONS.length)}
+            className="h-10 px-4"
+          />
         </form>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -163,7 +162,7 @@ export default function GlobalSearchPage() {
                   {results.apartments.map((a) => (
                     <div
                       key={a.code}
-                      onClick={() => navigate(`/payments/collect`)}
+                      onClick={() => navigate(`/apartments?detail=${encodeURIComponent(a.code)}`)}
                       className="p-4 hover:bg-[#F0FDFA]/50 cursor-pointer flex items-center justify-between gap-3"
                     >
                       <div>
@@ -193,7 +192,7 @@ export default function GlobalSearchPage() {
                   {results.residents.map((r) => (
                     <div
                       key={r.id}
-                      onClick={() => navigate(`/search?q=${encodeURIComponent(r.apartmentCode)}`)}
+                      onClick={() => navigate(`/residents?q=${encodeURIComponent(r.fullName)}`)}
                       className="p-4 hover:bg-[#F0FDFA]/50 cursor-pointer flex items-center justify-between gap-3"
                     >
                       <div>
