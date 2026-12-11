@@ -12,10 +12,12 @@ import com.bluemoon.payment.entity.PaymentMethod;
 import com.bluemoon.payment.repository.PaymentAdjustmentRepository;
 import com.bluemoon.payment.repository.PaymentRepository;
 import com.bluemoon.payment.service.PaymentService;
+import com.bluemoon.receipt.entity.Receipt;
 import com.bluemoon.receipt.repository.ReceiptRepository;
 import com.bluemoon.security.CurrentUser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -73,7 +75,12 @@ class PaymentServiceTest {
         assertEquals(ReceivableStatus.PARTIALLY_PAID, receivable.getStatus());
         verify(receivables).save(receivable);
         verify(payments).save(any());
-        verify(receipts).save(any());
+
+        ArgumentCaptor<Receipt> receiptCaptor = ArgumentCaptor.forClass(Receipt.class);
+        verify(receipts).save(receiptCaptor.capture());
+        assertNotNull(receiptCaptor.getValue().getPayment());
+        assertEquals("GD-", receiptCaptor.getValue().getPayment().getCode().substring(0, 3));
+        assertEquals(new BigDecimal("50000"), receiptCaptor.getValue().getAmount());
     }
 
     @Test

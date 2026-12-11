@@ -82,6 +82,7 @@ public class PaymentService {
 
         // Phiếu thu thuộc bảng phieu_thu (V6), không lưu cột giả trong giao_dich_thanh_toan.
         Receipt receipt = new Receipt();
+        receipt.setPayment(payment);
         receipt.setCode(generateCode("PT-"));
         receipt.setPayment(payment);
         receipt.setAmount(request.amount());
