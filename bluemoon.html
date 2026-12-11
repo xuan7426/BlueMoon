@@ -1,0 +1,2349 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BlueMoon — Hệ Thống Quản Lý Chung Cư (UI/UX Prototype)</title>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS CDN -->
+<script src="https://cdn.tailwindcss.com"></script>
+<!-- Lucide Icons CDN -->
+
+<!-- Lucide Icons CDN -->
+<script src="https://unpkg.com/lucide@latest"></script>
+
+<!-- CẤU HÌNH TAILWIND -->
+<script src="bluemoon.js"></script>
+
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* Custom scrollbar for clean minimalism */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F8FAFC;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+    /* Receipt dashed border */
+    .receipt-dashed {
+      background-image: linear-gradient(to right, #CBD5E1 50%, rgba(255,255,255,0) 0%);
+      background-position: bottom;
+      background-size: 10px 1px;
+      background-repeat: repeat-x;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-teal-100 selection:text-teal-800">
+
+  <!-- ===================================================================== -->
+  <!-- TOAST NOTIFICATION CONTAINER (Mục 8.6 - Success State)                -->
+  <!-- ===================================================================== -->
+  <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-3 pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 1: LOGIN SCREEN (UC01_DangNhap)                                  -->
+  <!-- ===================================================================== -->
+  <div id="login-view" class="hidden min-h-screen w-full bg-[#F8FAFC] flex items-center justify-center p-4 relative overflow-hidden">
+    <!-- Subtle Geometric Teal Accents -->
+    <div class="absolute -top-32 -right-32 w-96 h-96 rounded-full bg-teal-50 border border-teal-100/80 pointer-events-none"></div>
+    <div class="absolute -bottom-40 -left-40 w-[480px] h-[480px] rounded-full bg-teal-50/70 border border-teal-100/60 pointer-events-none"></div>
+
+    <div class="w-full max-w-[420px] bg-white border border-[#E2E8F0] rounded-[12px] p-8 relative z-10 animate-fade-in">
+      <!-- Logo BlueMoon -->
+      <div class="flex flex-col items-center text-center mb-7">
+        <div class="w-11 h-11 rounded-[10px] bg-[#0D9488] flex items-center justify-center text-white mb-3.5">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M19 3v4M21 5h-4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <span class="text-xs font-semibold tracking-widest uppercase text-[#0D9488] mb-1">BlueMoon Residence</span>
+        <h1 class="text-[22px] font-semibold text-[#0F172A] tracking-tight">Đăng nhập hệ thống</h1>
+        <p class="text-sm text-[#64748B] mt-1">Cổng quản trị vận hành & thu phí cư dân</p>
+      </div>
+
+      <!-- Error Alert Banner (UC01 - Trường hợp đăng nhập thất bại) -->
+      <div id="login-error-banner" class="hidden mb-5 p-3 rounded-[8px] bg-[#FEF2F2] border border-red-200 flex items-start gap-2.5 text-xs text-[#DC2626]">
+        <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+        <div>
+          <p class="font-semibold" id="login-error-title">Tài khoản bị khóa</p>
+          <p class="text-red-600/90 mt-0.5" id="login-error-desc">Tài khoản của bạn đã tạm khóa do vượt quá số lần đăng nhập hoặc bị vô hiệu hóa.</p>
+        </div>
+      </div>
+
+      <!-- Login Form -->
+      <form onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-[13px] font-medium text-[#0F172A] mb-1.5">Username <span class="text-[#DC2626]">*</span></label>
+          <div class="relative">
+            <input id="login-username" type="text" value="root_admin" required placeholder="Nhập tên đăng nhập..."
+              class="w-full h-10 px-3.5 text-sm bg-white border border-[#E2E8F0] rounded-[8px] text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-100 transition" />
+          </div>
+        </div>
+
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="block text-[13px] font-medium text-[#0F172A]">Password <span class="text-[#DC2626]">*</span></label>
+          </div>
+          <div class="relative">
+          <input id="login-password" type="password" value="" required
+              class="w-full h-10 pl-3.5 pr-10 text-sm bg-white border border-[#E2E8F0] rounded-[8px] text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-100 transition" />
+            <button type="button" onclick="togglePasswordVisibility()" title="Hiển thị mật khẩu"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#0F172A] p-1">
+              <i id="eye-icon" data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+     <div class="pt-1 flex justify-end text-xs">
+  <button type="button" onclick="showForgotPassword()"
+    class="text-[#0D9488] hover:text-[#0F766E] font-medium hover:underline">
+    Quên mật khẩu?
+  </button>
+</div>
+
+        <button type="submit"
+          class="w-full h-10 bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-medium rounded-[8px] transition flex items-center justify-center gap-2 mt-2">
+          <span>Đăng nhập</span>
+          <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </button>
+      </form>
+
+      <div class="mt-6 pt-5 border-t border-[#E2E8F0] text-center text-xs text-[#94A3B8]">
+        Thiết kế chuẩn Minimalism • Tone Xanh Ngọc (#0D9488)
+      </div>
+    </div>
+  </div>
+
+<!-- FORGOT PASSWORD - XÁC THỰC THÔNG TIN -->
+<div id="forgot-password-view" class="hidden min-h-screen w-full bg-[#F8FAFC] flex items-center justify-center p-4">
+  <div class="w-full max-w-[420px] bg-white border border-[#E2E8F0] rounded-xl p-8">
+
+    <div class="flex flex-col items-center text-center mb-7">
+      <div class="w-11 h-11 rounded-[10px] bg-[#0D9488] flex items-center justify-center text-white mb-3">
+        <span class="text-xl font-bold">☾</span>
+      </div>
+      <span class="text-xs font-semibold tracking-widest uppercase text-[#0D9488] mb-1">BlueMoon Residence</span>
+      <h1 class="text-[22px] font-semibold text-[#0F172A]">Xác thực thông tin cá nhân</h1>
+      <p class="text-sm text-[#64748B] mt-1">Vui lòng nhập thông tin tài khoản của bạn</p>
+    </div>
+
+    <form onsubmit="verifyForgotPassword(event)" class="space-y-4">
+      <div>
+        <label class="block text-[13px] font-medium mb-1.5">Username</label>
+        <input id="forgot-username" type="text" required
+          placeholder="Nhập tên đăng nhập"
+          class="w-full h-10 px-3.5 text-sm border border-[#E2E8F0] rounded-lg focus:outline-none focus:border-[#0D9488]" />
+      </div>
+
+      <div>
+        <label class="block text-[13px] font-medium mb-1.5">CCCD</label>
+        <input id="forgot-cccd" type="text" required
+          placeholder="Nhập số CCCD"
+          class="w-full h-10 px-3.5 text-sm border border-[#E2E8F0] rounded-lg focus:outline-none focus:border-[#0D9488]" />
+      </div>
+
+      <p id="forgot-error" class="hidden text-xs text-red-600"></p>
+
+      <button type="submit"
+        class="w-full h-10 bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-medium rounded-lg">
+        Xác thực thông tin
+      </button>
+
+      <button type="button" onclick="backToLogin()"
+        class="w-full text-sm text-[#0D9488] hover:underline">
+        ← Quay lại đăng nhập
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- RESET PASSWORD VIEW -->
+<div id="reset-password-view" class="hidden min-h-screen w-full bg-[#F8FAFC] flex items-center justify-center p-4">
+  <div class="w-full max-w-[420px] bg-white border border-[#E2E8F0] rounded-xl p-8">
+
+    <div class="flex flex-col items-center text-center mb-7">
+      <div class="w-11 h-11 rounded-[10px] bg-[#0D9488] flex items-center justify-center text-white mb-3">
+        <span class="text-xl font-bold">☾</span>
+      </div>
+      <span class="text-xs font-semibold tracking-widest uppercase text-[#0D9488] mb-1">BlueMoon Residence</span>
+      <h1 class="text-[22px] font-semibold text-[#0F172A]">Đặt lại mật khẩu</h1>
+      <p class="text-sm text-[#64748B] mt-1">Vui lòng tạo mật khẩu mới</p>
+    </div>
+
+    <form onsubmit="resetPassword(event)" class="space-y-4">
+
+      <div>
+        <label class="block text-[13px] font-medium mb-1.5">Mật khẩu mới</label>
+        <input id="new-password" type="password" required
+          placeholder="Nhập mật khẩu mới"
+          class="w-full h-10 px-3.5 text-sm border border-[#E2E8F0] rounded-lg focus:outline-none focus:border-[#0D9488]" />
+      </div>
+
+      <div>
+        <label class="block text-[13px] font-medium mb-1.5">Xác nhận mật khẩu mới</label>
+        <input id="confirm-new-password" type="password" required
+          placeholder="Nhập lại mật khẩu mới"
+          class="w-full h-10 px-3.5 text-sm border border-[#E2E8F0] rounded-lg focus:outline-none focus:border-[#0D9488]" />
+      </div>
+
+      <label class="flex items-center gap-2 text-xs text-[#64748B]">
+        <input type="checkbox" onchange="toggleNewPasswordVisibility(this)" />
+        Hiển thị mật khẩu
+      </label>
+
+      <p id="reset-password-error" class="hidden text-xs text-red-600"></p>
+
+      <button type="submit"
+        class="w-full h-10 bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-medium rounded-lg">
+        Xác nhận đặt lại mật khẩu
+      </button>
+
+      <button type="button" onclick="backToLogin()"
+        class="w-full text-sm text-[#0D9488] hover:underline">
+        ← Quay lại đăng nhập
+      </button>
+
+    </form>
+  </div>
+</div>
+
+
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 2: MAIN APPLICATION SHELL (Sidebar + Header + Content)           -->
+  <!-- ===================================================================== -->
+  <div id="app-shell" class="hidden min-h-screen flex bg-[#F8FAFC]">
+    
+    <!-- LEFT SIDEBAR (240px) -->
+    <aside id="sidebar" class="w-[240px] shrink-0 bg-white border-r border-[#E2E8F0] flex flex-col justify-between transition-all duration-200 z-30">
+      <div>
+        <!-- Brand Header -->
+        <div class="h-16 px-5 border-b border-[#E2E8F0] flex items-center justify-between">
+          <div class="flex items-center gap-2.5 overflow-hidden">
+            <div class="w-8 h-8 rounded-[8px] bg-[#0D9488] flex items-center justify-center text-white shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <div class="sidebar-label truncate">
+              <span class="font-semibold text-[15px] tracking-tight text-[#0F172A] block leading-none">BlueMoon</span>
+              <span class="text-[11px] text-[#64748B] block mt-0.5">Apartment OS</span>
+            </div>
+          </div>
+          <button onclick="toggleSidebar()" class="text-[#94A3B8] hover:text-[#0F172A] p-1 rounded-[6px] hover:bg-slate-100" title="Thu gọn menu">
+            <i data-lucide="panel-left-close" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Navigation Menu -->
+        <nav class="p-3 space-y-1">
+          <div class="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8] sidebar-label">Vận hành & Tài chính</div>
+          
+          <button onclick="switchScreen('dashboard')" data-nav="dashboard"
+            class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-[8px] text-sm font-medium transition text-[#475569] hover:bg-slate-50 hover:text-[#0F172A]">
+            <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
+            <span class="sidebar-label truncate">Tổng quan & Thống kê</span>
+          </button
+          
+          >
+
+          <!-- Menu Căn hộ -->
+<button onclick="switchScreen('apartments')" data-nav="apartments"
+  class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-[8px] text-sm font-medium transition text-[#475569] hover:bg-slate-50 hover:text-[#0F172A]">
+  <i data-lucide="building-2" class="w-4 h-4 shrink-0"></i>
+  <span class="sidebar-label truncate">Căn hộ</span>
+</button>
+
+<!-- Menu Cư dân -->
+<button onclick="switchScreen('residents')" data-nav="residents"
+  class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-[8px] text-sm font-medium transition text-[#475569] hover:bg-slate-50 hover:text-[#0F172A]">
+  <i data-lucide="users" class="w-4 h-4 shrink-0"></i>
+  <span class="sidebar-label truncate">Cư dân</span>
+</button>
+<!-- Menu Biến động nhân khẩu -->
+<button onclick="switchScreen('resident-changes')" data-nav="resident-changes"
+  class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-[8px] text-sm font-medium transition text-[#475569] hover:bg-slate-50 hover:text-[#0F172A]">
+  <i data-lucide="users-round" class="w-4 h-4 shrink-0"></i>
+  <span class="sidebar-label truncate">Biến động nhân khẩu</span>
+</button>
+
+<!-- Menu Tạm trú tạm vắng - UC19 -->
+<button onclick="switchScreen('residence-records')" data-nav="residence-records"
+  class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-[8px] text-sm font-medium transition text-[#475569] hover:bg-slate-50 hover:text-[#0F172A]">
+  <i data-lucide="clipboard-list" class="w-4 h-4 shrink-0"></i>
+  <span class="sidebar-label truncate">Tạm trú tạm vắng</span>
+</button>
+
+
+          <button onclick="switchScreen('fee-setup')" data-nav="fee-setup"
+            class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-[8px] text-sm font-medium transition text-[#475569] hover:bg-slate-50 hover:text-[#0F172A]">
+            <i data-lucide="calculator" class="w-4 h-4 shrink-0"></i>
+            <span class="sidebar-label truncate">Lập phí & Dịch vụ</span>
+          </button>
+
+          <button onclick="switchScreen('payment')" data-nav="payment"
+            class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-[8px] text-sm font-medium transition text-[#475569] hover:bg-slate-50 hover:text-[#0F172A]">
+            <i data-lucide="receipt" class="w-4 h-4 shrink-0"></i>
+            <span class="sidebar-label truncate">Ghi nhận thu phí</span>
+          </button>
+
+          <div class="px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8] sidebar-label">Quản trị hệ thống</div>
+
+          <button onclick="switchScreen('succession')" data-nav="succession"
+            class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-[8px] text-sm font-medium transition text-[#475569] hover:bg-slate-50 hover:text-[#0F172A]">
+            <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
+            <span class="sidebar-label truncate">Tài khoản & Kế nhiệm</span>
+          </button>
+        </nav>
+      </div>
+
+
+      <!-- Bottom Quick Info -->
+      <div class="p-3 border-t border-[#E2E8F0] sidebar-label">
+        <div class="p-3 rounded-[10px] bg-[#F0FDFA] border border-[#CCFBF1]">
+          <div class="flex items-center justify-between text-xs font-medium text-[#0F766E]">
+            <span>Chu kỳ xác nhận Root</span>
+            <span class="tabular-nums font-semibold">5d 14h</span>
+          </div>
+          <div class="w-full h-1.5 bg-[#CCFBF1] rounded-full mt-2 overflow-hidden">
+            <div id="sidebar-heartbeat-bar" class="h-full bg-[#0D9488] rounded-full" style="width: 78%"></div>
+          </div>
+          <button onclick="switchScreen('succession')" class="mt-2 text-[11px] font-medium text-[#0D9488] hover:underline flex items-center gap-1">
+            <span>Kiểm tra kế nhiệm (UC11)</span>
+            <i data-lucide="chevron-right" class="w-3 h-3"></i>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- RIGHT MAIN WRAPPER -->
+    <div class="flex-1 flex flex-col min-w-0">
+      
+      <!-- TOP HEADER (64px) -->
+      <header class="h-16 bg-white border-b border-[#E2E8F0] px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
+        <!-- Breadcrumb -->
+        <div class="flex items-center gap-2 text-sm">
+          <span class="text-[#94A3B8]">BlueMoon</span>
+          <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-[#94A3B8]"></i>
+          <span id="header-breadcrumb" class="font-medium text-[#0F172A]">Tổng quan & Thống kê (UC34)</span>
+        </div>
+
+        <!-- Center/Right Controls: Global Search (UC33) + User Dropdown -->
+        <div class="flex items-center gap-4">
+          <!-- Global Search UC33 -->
+          <div class="relative hidden md:block w-72">
+            <i data-lucide="search" class="w-4 h-4 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="global-search-input" type="text" oninput="handleGlobalSearch(this.value)" onfocus="handleGlobalSearch(this.value)"
+              placeholder="Tra cứu căn hộ, biển số, SĐT (UC33)..."
+              class="w-full h-9 pl-9 pr-3 text-xs bg-[#F8FAFC] border border-[#E2E8F0] rounded-[8px] text-[#0F172A] placeholder-[#94A3B8] focus:bg-white focus:outline-none focus:border-[#0D9488] transition" />
+            <!-- Instant Search Dropdown -->
+            <div id="global-search-dropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-white border border-[#E2E8F0] rounded-[10px] shadow-lg p-2 z-40 text-xs"></div>
+          </div>
+
+          <!-- User Menu (UC02, UC03, UC04) -->
+          <div class="relative">
+            <button onclick="toggleUserMenu()" class="flex items-center gap-2.5 pl-2 pr-2.5 py-1.5 rounded-[8px] hover:bg-slate-50 border border-transparent hover:border-[#E2E8F0] transition">
+              <div class="w-8 h-8 rounded-full bg-[#F0FDFA] border border-[#CCFBF1] text-[#0D9488] font-semibold text-xs flex items-center justify-center">
+                MQ
+              </div>
+              <div class="text-left hidden sm:block">
+                <div class="text-xs font-semibold text-[#0F172A] leading-tight">Nguyễn Minh Quân</div>
+                <div class="text-[10px] font-semibold text-[#0D9488] tracking-wide">ROOT_ADMIN</div>
+              </div>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-[#64748B]"></i>
+            </button>
+
+            <!-- Dropdown -->
+            <div id="user-dropdown" class="hidden absolute right-0 mt-2 w-56 bg-white border border-[#E2E8F0] rounded-[12px] shadow-lg py-1.5 z-40 animate-fade-in">
+              <div class="px-3.5 py-2 border-b border-[#E2E8F0]">
+                <p class="text-xs font-semibold text-[#0F172A]">root_admin</p>
+                <p class="text-[11px] text-[#64748B]">quan.nm@bluemoon.vn</p>
+              </div>
+              <button onclick="openModal('modal-profile'); toggleUserMenu()" class="w-full px-3.5 py-2 text-left text-xs text-[#0F172A] hover:bg-[#F0FDFA] hover:text-[#0D9488] flex items-center gap-2.5">
+                <i data-lucide="user" class="w-3.5 h-3.5"></i>
+                <span>Thông tin cá nhân (UC03)</span>
+              </button>
+              <button onclick="openModal('modal-password'); toggleUserMenu()" class="w-full px-3.5 py-2 text-left text-xs text-[#0F172A] hover:bg-[#F0FDFA] hover:text-[#0D9488] flex items-center gap-2.5">
+                <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+                <span>Đổi mật khẩu (UC04)</span>
+              </button>
+              <div class="my-1 border-t border-[#E2E8F0]"></div>
+              <button onclick="handleLogout()" class="w-full px-3.5 py-2 text-left text-xs text-[#DC2626] hover:bg-[#FEF2F2] flex items-center gap-2.5 font-medium">
+                <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                <span>Đăng xuất (UC02)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- UI STATES SHOWCASE BAR (Mục 8.6: Loading, Success, Empty, Error) -->
+      <div class="bg-white border-b border-[#E2E8F0] px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2 text-[#64748B]">
+          <span class="w-2 h-2 rounded-full bg-[#0D9488]"></span>
+          <span>Figma UI States Preview (Mục 8.6):</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="setSystemUIState('normal')" data-uistate="normal" class="ui-state-btn px-2.5 py-1 rounded-[6px] font-medium bg-[#0D9488] text-white transition">Normal</button>
+          <button onclick="setSystemUIState('loading')" data-uistate="loading" class="ui-state-btn px-2.5 py-1 rounded-[6px] font-medium text-[#64748B] hover:bg-slate-100 transition">Skeleton Loading</button>
+          <button onclick="setSystemUIState('empty')" data-uistate="empty" class="ui-state-btn px-2.5 py-1 rounded-[6px] font-medium text-[#64748B] hover:bg-slate-100 transition">Empty State</button>
+          <button onclick="showToast('Thao tác đồng bộ dữ liệu thành công!', 'success')" class="px-2.5 py-1 rounded-[6px] font-medium text-[#0D9488] bg-[#F0FDFA] border border-[#CCFBF1] hover:bg-teal-100 transition">Test Toast</button>
+        </div>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- MAIN CONTENT WORKSPACE                                              -->
+      <!-- =================================================================== -->
+      <main class="flex-1 p-6 max-w-[1440px] w-full mx-auto">
+
+        <!-- GLOBAL OVERRIDE STATES (Skeleton Loading / Empty State Demo) -->
+        <div id="state-skeleton-view" class="hidden space-y-6 animate-fade-in">
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-5">
+            <div class="h-28 bg-white border border-[#E2E8F0] rounded-[12px] p-5 space-y-3">
+              <div class="h-3.5 w-24 bg-slate-200 rounded animate-pulse"></div>
+              <div class="h-7 w-36 bg-slate-200 rounded animate-pulse"></div>
+            </div>
+            <div class="h-28 bg-white border border-[#E2E8F0] rounded-[12px] p-5 space-y-3">
+              <div class="h-3.5 w-24 bg-slate-200 rounded animate-pulse"></div>
+              <div class="h-7 w-36 bg-slate-200 rounded animate-pulse"></div>
+            </div>
+            <div class="h-28 bg-white border border-[#E2E8F0] rounded-[12px] p-5 space-y-3">
+              <div class="h-3.5 w-24 bg-slate-200 rounded animate-pulse"></div>
+              <div class="h-7 w-36 bg-slate-200 rounded animate-pulse"></div>
+            </div>
+            <div class="h-28 bg-white border border-[#E2E8F0] rounded-[12px] p-5 space-y-3">
+              <div class="h-3.5 w-24 bg-slate-200 rounded animate-pulse"></div>
+              <div class="h-7 w-36 bg-slate-200 rounded animate-pulse"></div>
+            </div>
+          </div>
+          <div class="bg-white border border-[#E2E8F0] rounded-[12px] p-6 space-y-4">
+            <div class="h-5 w-48 bg-slate-200 rounded animate-pulse"></div>
+            <div class="space-y-3 pt-2">
+              <div class="h-10 w-full bg-slate-100 rounded animate-pulse"></div>
+              <div class="h-10 w-full bg-slate-100 rounded animate-pulse"></div>
+              <div class="h-10 w-full bg-slate-100 rounded animate-pulse"></div>
+              <div class="h-10 w-full bg-slate-100 rounded animate-pulse"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="state-empty-view" class="hidden animate-fade-in">
+          <div class="bg-white border border-[#E2E8F0] rounded-[12px] py-16 px-6 flex flex-col items-center justify-center text-center">
+            <div class="w-14 h-14 rounded-full bg-[#F0FDFA] border border-[#CCFBF1] flex items-center justify-center text-[#0D9488] mb-4">
+              <i data-lucide="folder-open" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-base font-semibold text-[#0F172A]">Chưa có dữ liệu hiển thị</h3>
+            <p class="text-sm text-[#64748B] max-w-md mt-1">Không tìm thấy bản ghi nào phù hợp với điều kiện lọc hiện tại hoặc kỳ thu chưa được khởi tạo.</p>
+            <button onclick="setSystemUIState('normal')" class="mt-5 px-4 py-2 bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-medium rounded-[8px] transition">
+              Quay lại dữ liệu mẫu
+            </button>
+          </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- SCREEN 1: DASHBOARD THỐNG KÊ THU PHÍ (UC34 & UC35)                -->
+        <!-- ================================================================= -->
+        <section id="screen-dashboard" class="screen-section space-y-6 animate-fade-in">
+          <!-- Page Header & Filter -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h1 class="text-2xl font-semibold text-[#0F172A] tracking-tight">Thống kê tình hình thu phí</h1>
+              <p class="text-sm text-[#64748B] mt-0.5">Tổng hợp công nợ, tỷ lệ hoàn thành và quỹ đóng góp tự nguyện (UC34, UC35)</p>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <select class="h-9 px-3 text-xs font-medium bg-white border border-[#E2E8F0] rounded-[8px] text-[#0F172A] focus:outline-none focus:border-[#0D9488]">
+                <option>Kỳ thu: Tháng 12/2026</option>
+                <option>Kỳ thu: Tháng 11/2026</option>
+                <option>Kỳ thu: Tháng 10/2026</option>
+              </select>
+              <select class="h-9 px-3 text-xs font-medium bg-white border border-[#E2E8F0] rounded-[8px] text-[#0F172A] focus:outline-none focus:border-[#0D9488]">
+                <option>Tất cả khoản thu</option>
+                <option>Phí quản lý vận hành</option>
+                <option>Phí gửi xe tháng</option>
+                <option>Phí điện & nước</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- 4 Minimalist KPI Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div class="bg-white border border-[#E2E8F0] rounded-[12px] p-5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-[#64748B]">Tổng số tiền phải thu</span>
+                <span class="w-8 h-8 rounded-[8px] bg-[#F0FDFA] text-[#0D9488] flex items-center justify-center">
+                  <i data-lucide="wallet" class="w-4 h-4"></i>
+                </span>
+              </div>
+              <div class="text-2xl font-bold text-[#0F172A] tabular-nums mt-3">485.600.000 ₫</div>
+              <div class="text-xs text-[#64748B] mt-1.5">Trên tổng số <span class="font-medium text-[#0F172A]">240</span> căn hộ</div>
+            </div>
+
+            <div class="bg-white border border-[#E2E8F0] rounded-[12px] p-5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-[#64748B]">Tổng số tiền đã thu</span>
+                <span class="w-8 h-8 rounded-[8px] bg-[#ECFDF5] text-[#059669] flex items-center justify-center">
+                  <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                </span>
+              </div>
+              <div class="text-2xl font-bold text-[#059669] tabular-nums mt-3">412.450.000 ₫</div>
+              <div class="text-xs text-[#059669] mt-1.5 flex items-center gap-1">
+                <span>188 căn hộ hoàn thành 100%</span>
+              </div>
+            </div>
+
+            <div class="bg-white border border-[#E2E8F0] rounded-[12px] p-5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-[#64748B]">Tổng số tiền còn thiếu</span>
+                <span class="w-8 h-8 rounded-[8px] bg-[#FEF2F2] text-[#DC2626] flex items-center justify-center">
+                  <i data-lucide="clock" class="w-4 h-4"></i>
+                </span>
+              </div>
+              <div class="text-2xl font-bold text-[#DC2626] tabular-nums mt-3">73.150.000 ₫</div>
+              <div class="text-xs text-[#64748B] mt-1.5"><span class="font-medium text-[#0F172A]">52</span> căn hộ còn công nợ</div>
+            </div>
+
+            <div class="bg-white border border-[#E2E8F0] rounded-[12px] p-5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-[#64748B]">Tỷ lệ thu phí kỳ này</span>
+                <span class="w-8 h-8 rounded-[8px] bg-[#F0FDFA] text-[#0D9488] flex items-center justify-center">
+                  <i data-lucide="trending-up" class="w-4 h-4"></i>
+                </span>
+              </div>
+              <div class="text-2xl font-bold text-[#0F172A] tabular-nums mt-3">84,9%</div>
+              <div class="w-full h-1.5 bg-slate-100 rounded-full mt-2.5 overflow-hidden">
+                <div class="h-full bg-[#0D9488] rounded-full" style="width: 84.9%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Charts Row (Monochromatic Teal Bar Chart + Donut Chart) -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Bar Chart (7 cols) -->
+            <div class="lg:col-span-7 bg-white border border-[#E2E8F0] rounded-[12px] p-6">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-6">
+                <div>
+                  <h2 class="text-[15px] font-semibold text-[#0F172A]">So sánh Phải thu & Đã thu theo tháng</h2>
+                  <p class="text-xs text-[#64748B] mt-0.5">Đơn vị: Triệu đồng (6 tháng gần nhất)</p>
+                </div>
+                <div class="flex items-center gap-4 text-xs">
+                  <span class="flex items-center gap-1.5 text-[#64748B]"><span class="w-2.5 h-2.5 rounded-sm bg-[#99F6E4]"></span>Phải thu</span>
+                  <span class="flex items-center gap-1.5 text-[#0F172A] font-medium"><span class="w-2.5 h-2.5 rounded-sm bg-[#0D9488]"></span>Đã thu</span>
+                </div>
+              </div>
+              
+              <!-- Clean SVG/HTML Bar Chart -->
+              <div class="h-56 flex items-end justify-between gap-3 pt-4 pb-2 px-2 border-b border-[#E2E8F0]">
+                <!-- Month 07 -->
+                <div class="flex-1 flex flex-col items-center gap-2 group">
+                  <div class="w-full flex items-end justify-center gap-1.5 h-44">
+                    <div class="w-4 bg-[#99F6E4] rounded-t-[4px] transition-all group-hover:opacity-80" style="height: 82%" title="Phải thu: 450tr"></div>
+                    <div class="w-4 bg-[#0D9488] rounded-t-[4px] transition-all group-hover:bg-[#0F766E]" style="height: 78%" title="Đã thu: 428tr"></div>
+                  </div>
+                </div>
+                <!-- Month 08 -->
+                <div class="flex-1 flex flex-col items-center gap-2 group">
+                  <div class="w-full flex items-end justify-center gap-1.5 h-44">
+                    <div class="w-4 bg-[#99F6E4] rounded-t-[4px]" style="height: 85%" title="Phải thu: 465tr"></div>
+                    <div class="w-4 bg-[#0D9488] rounded-t-[4px] group-hover:bg-[#0F766E]" style="height: 83%" title="Đã thu: 454tr"></div>
+                  </div>
+                </div>
+                <!-- Month 09 -->
+                <div class="flex-1 flex flex-col items-center gap-2 group">
+                  <div class="w-full flex items-end justify-center gap-1.5 h-44">
+                    <div class="w-4 bg-[#99F6E4] rounded-t-[4px]" style="height: 80%" title="Phải thu: 440tr"></div>
+                    <div class="w-4 bg-[#0D9488] rounded-t-[4px] group-hover:bg-[#0F766E]" style="height: 76%" title="Đã thu: 418tr"></div>
+                  </div>
+                </div>
+                <!-- Month 10 -->
+                <div class="flex-1 flex flex-col items-center gap-2 group">
+                  <div class="w-full flex items-end justify-center gap-1.5 h-44">
+                    <div class="w-4 bg-[#99F6E4] rounded-t-[4px]" style="height: 88%" title="Phải thu: 472tr"></div>
+                    <div class="w-4 bg-[#0D9488] rounded-t-[4px] group-hover:bg-[#0F766E]" style="height: 84%" title="Đã thu: 450tr"></div>
+                  </div>
+                </div>
+                <!-- Month 11 -->
+                <div class="flex-1 flex flex-col items-center gap-2 group">
+                  <div class="w-full flex items-end justify-center gap-1.5 h-44">
+                    <div class="w-4 bg-[#99F6E4] rounded-t-[4px]" style="height: 92%" title="Phải thu: 490tr"></div>
+                    <div class="w-4 bg-[#0D9488] rounded-t-[4px] group-hover:bg-[#0F766E]" style="height: 89%" title="Đã thu: 475tr"></div>
+                  </div>
+                </div>
+                <!-- Month 12 -->
+                <div class="flex-1 flex flex-col items-center gap-2 group">
+                  <div class="w-full flex items-end justify-center gap-1.5 h-44">
+                    <div class="w-4 bg-[#99F6E4] rounded-t-[4px]" style="height: 90%" title="Phải thu: 485.6tr"></div>
+                    <div class="w-4 bg-[#0D9488] rounded-t-[4px] group-hover:bg-[#0F766E]" style="height: 76%" title="Đã thu: 412.45tr"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="flex justify-between px-2 pt-2.5 text-xs text-[#64748B] tabular-nums">
+                <span class="flex-1 text-center">T07</span>
+                <span class="flex-1 text-center">T08</span>
+                <span class="flex-1 text-center">T09</span>
+                <span class="flex-1 text-center">T10</span>
+                <span class="flex-1 text-center">T11</span>
+                <span class="flex-1 text-center font-semibold text-[#0D9488]">T12/26</span>
+              </div>
+            </div>
+
+            <!-- Donut Chart (5 cols) -->
+            <div class="lg:col-span-5 bg-white border border-[#E2E8F0] rounded-[12px] p-6 flex flex-col justify-between">
+              <div>
+                <h2 class="text-[15px] font-semibold text-[#0F172A]">Cơ cấu trạng thái khoản phí</h2>
+                <p class="text-xs text-[#64748B] mt-0.5">Phân bổ theo số lượng hóa đơn kỳ 12/2026</p>
+              </div>
+
+              <div class="flex items-center justify-center my-4 relative">
+                <svg class="w-44 h-44 -rotate-90" viewBox="0 0 36 36">
+                  <!-- Track -->
+                  <circle cx="18" cy="18" r="14" fill="none" stroke="#F1F5F9" stroke-width="4"></circle>
+                  <!-- PAID: 78% (circumference ~87.96 -> 68.6) -->
+                  <circle cx="18" cy="18" r="14" fill="none" stroke="#0D9488" stroke-width="4" stroke-dasharray="68.6 88" stroke-linecap="round"></circle>
+                  <!-- PARTIALLY_PAID: 12% (~10.5) -->
+                  <circle cx="18" cy="18" r="14" fill="none" stroke="#F59E0B" stroke-width="4" stroke-dasharray="10.5 88" stroke-dashoffset="-69.5"></circle>
+                  <!-- UNPAID: 10% (~8.8) -->
+                  <circle cx="18" cy="18" r="14" fill="none" stroke="#EF4444" stroke-width="4" stroke-dasharray="8.0 88" stroke-dashoffset="-80.5"></circle>
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span class="text-xs text-[#64748B]">Tổng khoản</span>
+                  <span class="text-xl font-bold text-[#0F172A] tabular-nums">720</span>
+                </div>
+              </div>
+
+              <div class="space-y-2.5 text-xs">
+                <div class="flex items-center justify-between">
+                  <span class="flex items-center gap-2 text-[#475569]"><span class="w-2.5 h-2.5 rounded-full bg-[#0D9488]"></span>PAID (Đã thanh toán)</span>
+                  <span class="font-semibold text-[#0F172A] tabular-nums">562 (78%)</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="flex items-center gap-2 text-[#475569]"><span class="w-2.5 h-2.5 rounded-full bg-[#F59E0B]"></span>PARTIALLY_PAID (Một phần)</span>
+                  <span class="font-semibold text-[#0F172A] tabular-nums">86 (12%)</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="flex items-center gap-2 text-[#475569]"><span class="w-2.5 h-2.5 rounded-full bg-[#EF4444]"></span>UNPAID (Chưa thanh toán)</span>
+                  <span class="font-semibold text-[#0F172A] tabular-nums">72 (10%)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Voluntary Contributions Table (UC35) -->
+          <div class="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
+            <div class="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
+              <div>
+                <h2 class="text-[15px] font-semibold text-[#0F172A]">Thống kê khoản đóng góp tự nguyện (UC35)</h2>
+                <p class="text-xs text-[#64748B] mt-0.5">Theo dõi tiến độ các quỹ vận động cư dân BlueMoon</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-[#F0FDFA] text-[#0D9488]">3 chương trình đang mở</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                    <th class="py-3 px-6">Mã CT</th>
+                    <th class="py-3 px-4">Tên chương trình đóng góp</th>
+                    <th class="py-3 px-4 text-right">Mục tiêu</th>
+                    <th class="py-3 px-4 text-right">Đã nhận</th>
+                    <th class="py-3 px-4 w-48">Tiến độ</th>
+                    <th class="py-3 px-4 text-center">Lượt đóng</th>
+                    <th class="py-3 px-6 text-center">Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#F1F5F9] text-sm">
+                  <tr class="hover:bg-[#F0FDFA]/50 transition">
+                    <td class="py-3.5 px-6 font-medium text-[#0F172A] tabular-nums">DG-01</td>
+                    <td class="py-3.5 px-4 font-medium text-[#0F172A]">Quỹ Khuyến học & Tết Thiếu nhi 2026</td>
+                    <td class="py-3.5 px-4 text-right tabular-nums text-[#64748B]">50.000.000 ₫</td>
+                    <td class="py-3.5 px-4 text-right tabular-nums font-semibold text-[#0D9488]">44.500.000 ₫</td>
+                    <td class="py-3.5 px-4">
+                      <div class="flex items-center gap-2">
+                        <div class="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                          <div class="h-full bg-[#0D9488] rounded-full" style="width: 89%"></div>
+                        </div>
+                        <span class="text-xs font-medium tabular-nums text-[#475569]">89%</span>
+                      </div>
+                    </td>
+                    <td class="py-3.5 px-4 text-center tabular-nums">142</td>
+                    <td class="py-3.5 px-6 text-center">
+                      <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#ECFDF5] text-[#059669]">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#059669]"></span>ACTIVE
+                      </span>
+                    </td>
+                  </tr>
+                  <tr class="hover:bg-[#F0FDFA]/50 transition">
+                    <td class="py-3.5 px-6 font-medium text-[#0F172A] tabular-nums">DG-02</td>
+                    <td class="py-3.5 px-4 font-medium text-[#0F172A]">Quỹ Ủng hộ đồng bào vùng lũ miền Trung</td>
+                    <td class="py-3.5 px-4 text-right tabular-nums text-[#64748B]">80.000.000 ₫</td>
+                    <td class="py-3.5 px-4 text-right tabular-nums font-semibold text-[#059669]">82.300.000 ₫</td>
+                    <td class="py-3.5 px-4">
+                      <div class="flex items-center gap-2">
+                        <div class="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                          <div class="h-full bg-[#059669] rounded-full" style="width: 100%"></div>
+                        </div>
+                        <span class="text-xs font-medium tabular-nums text-[#059669]">103%</span>
+                      </div>
+                    </td>
+                    <td class="py-3.5 px-4 text-center tabular-nums">198</td>
+                    <td class="py-3.5 px-6 text-center">
+                      <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#ECFDF5] text-[#059669]">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#059669]"></span>COMPLETED
+                      </span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- SCREEN 2: QUẢN LÝ CĂN HỘ & CHI TIẾT CĂN HỘ (UC12 - UC15)          -->
+        <!-- ================================================================= -->
+        <section id="screen-apartments" class="screen-section hidden space-y-6 animate-fade-in">
+          <!-- Sub-view A: Apartment List -->
+          <div id="apartment-list-view" class="space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h1 class="text-2xl font-semibold text-[#0F172A] tracking-tight">Danh sách căn hộ</h1>
+                <p class="text-sm text-[#64748B] mt-0.5">Quản lý thông tin mặt bằng, chủ sở hữu, cư dân và phương tiện liên kết (UC12 – UC15)</p>
+              </div>
+              <button onclick="openModal('modal-add-apartment')" class="h-10 px-4 bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-medium rounded-[8px] flex items-center gap-2 transition self-start">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Thêm căn hộ</span>
+              </button>
+            </div>
+
+            <!-- Filter Bar (UC15) -->
+            <div class="bg-white border border-[#E2E8F0] rounded-[12px] p-4 flex flex-wrap items-center gap-3">
+              <div class="relative flex-1 min-w-[200px]">
+                <i data-lucide="search" class="w-4 h-4 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input id="apt-filter-code" type="text" oninput="filterApartments()" placeholder="Tìm mã căn hộ hoặc tên chủ hộ..."
+                  class="w-full h-9 pl-9 pr-3 text-sm bg-white border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:border-[#0D9488]" />
+              </div>
+              <select id="apt-filter-floor" onchange="filterApartments()" class="h-9 px-3 text-sm bg-white border border-[#E2E8F0] rounded-[8px] text-[#0F172A] focus:outline-none focus:border-[#0D9488]">
+                <option value="">Tất cả tầng</option>
+                <option value="1">Tầng 1</option>
+                <option value="2">Tầng 2</option>
+                <option value="3">Tầng 3</option>
+              </select>
+              <select id="apt-filter-status" onchange="filterApartments()" class="h-9 px-3 text-sm bg-white border border-[#E2E8F0] rounded-[8px] text-[#0F172A] focus:outline-none focus:border-[#0D9488]">
+                <option value="">Tất cả trạng thái</option>
+                <option value="IN_USE">IN_USE (Đang ở)</option>
+                <option value="NOT_IN_USE">NOT_IN_USE (Trống)</option>
+              </select>
+              <button onclick="resetApartmentFilter()" class="h-9 px-3.5 text-sm font-medium text-[#475569] bg-white border border-[#E2E8F0] hover:bg-slate-50 rounded-[8px] transition">
+                Đặt lại
+              </button>
+            </div>
+
+            <!-- Apartments Table -->
+            <div class="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+  <thead>
+    <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+      <th class="py-3.5 px-5 w-14 text-center">STT</th>
+      <th class="py-3.5 px-4">Mã căn hộ</th>
+      <th class="py-3.5 px-4">Tên căn hộ</th>
+      <th class="py-3.5 px-4 text-center">Tầng</th>
+      <th class="py-3.5 px-4 text-right">Diện tích (m²)</th>
+      <th class="py-3.5 px-4">Loại căn hộ</th>
+      <th class="py-3.5 px-4">Chủ sở hữu</th>
+      <th class="py-3.5 px-4 text-center">Số cư dân</th>
+      <th class="py-3.5 px-4 text-center">Trạng thái</th>
+      <th class="py-3.5 px-5 text-right">Thao tác</th>
+    </tr>
+  </thead>
+  <tbody id="apartments-tbody" class="divide-y divide-[#F1F5F9] text-sm"></tbody>
+</table>
+              </div>
+              <!-- Pagination Footer (Mục 8.2) -->
+              <div class="h-14 px-5 border-t border-[#E2E8F0] flex items-center justify-between text-xs text-[#64748B]">
+                <div>Hiển thị <span class="font-semibold text-[#0F172A]">1–4</span> trên tổng số <span class="font-semibold text-[#0F172A]">240</span> căn hộ</div>
+                <div class="flex items-center gap-1.5">
+                  <button class="w-7 h-7 rounded-[6px] border border-[#E2E8F0] flex items-center justify-center hover:bg-slate-50"><i data-lucide="chevron-left" class="w-3.5 h-3.5"></i></button>
+                  <button class="w-7 h-7 rounded-[6px] bg-[#0D9488] text-white font-medium">1</button>
+                  <button class="w-7 h-7 rounded-[6px] border border-[#E2E8F0] hover:bg-slate-50">2</button>
+                  <button class="w-7 h-7 rounded-[6px] border border-[#E2E8F0] hover:bg-slate-50">3</button>
+                  <button class="w-7 h-7 rounded-[6px] border border-[#E2E8F0] flex items-center justify-center hover:bg-slate-50"><i data-lucide="chevron-right" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-view B: Apartment Detail 4-Tab View (UC15) -->
+          <div id="apartment-detail-view" class="hidden space-y-6 animate-fade-in">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div class="flex items-center gap-3">
+                <button onclick="closeApartmentDetail()" class="h-9 px-3 bg-white border border-[#E2E8F0] hover:bg-slate-50 rounded-[8px] text-sm font-medium text-[#0F172A] flex items-center gap-1.5 transition">
+                  <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                  <span>Quay lại</span>
+                </button>
+                <div>
+                  <div class="flex items-center gap-2.5">
+                    <h1 id="detail-apt-title" class="text-2xl font-semibold text-[#0F172A] tracking-tight">Căn hộ A101</h1>
+                    <span id="detail-apt-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#ECFDF5] text-[#059669]">IN_USE</span>
+                  </div>
+                  <p id="detail-apt-subtitle" class="text-xs text-[#64748B] mt-0.5">Tầng 1 • Diện tích 85.5 m² • Căn hộ 2 Phòng ngủ</p>
+                </div>
+              </div>
+              <button onclick="showToast('Đã mở chế độ chỉnh sửa căn hộ (UC13)', 'success')" class="h-9 px-4 bg-[#F0FDFA] border border-[#CCFBF1] text-[#0D9488] hover:bg-teal-100 text-sm font-medium rounded-[8px] flex items-center gap-2 transition">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                <span>Chỉnh sửa thông tin</span>
+              </button>
+            </div>
+
+            <!-- 4 Tabs Navigation -->
+            <div class="border-b border-[#E2E8F0] flex gap-6 text-sm">
+              <button onclick="switchAptTab('general')" data-apttab="general" class="apt-tab-btn pb-3 font-semibold text-[#0D9488] border-b-2 border-[#0D9488] transition">Thông tin chung</button>
+              <button onclick="switchAptTab('residents')" data-apttab="residents" class="apt-tab-btn pb-3 font-medium text-[#64748B] hover:text-[#0F172A] border-b-2 border-transparent transition">Cư dân (3)</button>
+              <button onclick="switchAptTab('vehicles')" data-apttab="vehicles" class="apt-tab-btn pb-3 font-medium text-[#64748B] hover:text-[#0F172A] border-b-2 border-transparent transition">Phương tiện (2)</button>
+              <button onclick="switchAptTab('finance')" data-apttab="finance" class="apt-tab-btn pb-3 font-medium text-[#64748B] hover:text-[#0F172A] border-b-2 border-transparent transition">Tài chính & Công nợ</button>
+            </div>
+
+            <!-- Tab 1: General Info -->
+            <div id="apt-tab-general" class="apt-tab-panel bg-white border border-[#E2E8F0] rounded-[12px] p-6">
+              <h3 class="text-[15px] font-semibold text-[#0F172A] mb-4">Thông số kỹ thuật căn hộ</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 text-sm">
+                <div>
+                  <span class="text-xs text-[#64748B] block">Mã căn hộ</span>
+                  <span id="detail-info-code" class="font-semibold text-[#0F172A] mt-1 block">A101</span>
+                </div>
+                <div>
+                  <span class="text-xs text-[#64748B] block">Vị trí tầng</span>
+                  <span id="detail-info-floor" class="font-semibold text-[#0F172A] mt-1 block tabular-nums">Tầng 1</span>
+                </div>
+                <div>
+                  <span class="text-xs text-[#64748B] block">Diện tích thông thủy</span>
+                  <span id="detail-info-area" class="font-semibold text-[#0F172A] mt-1 block tabular-nums">85.5 m²</span>
+                </div>
+                <div>
+                  <span class="text-xs text-[#64748B] block">Loại căn hộ</span>
+                  <span id="detail-info-type" class="font-semibold text-[#0F172A] mt-1 block">2 Phòng ngủ (Standard)</span>
+                </div>
+                <div>
+                  <span class="text-xs text-[#64748B] block">Chủ sở hữu hợp pháp</span>
+                  <span id="detail-info-owner" class="font-semibold text-[#0F172A] mt-1 block">Lê Hoàng Nam</span>
+                </div>
+                <div>
+                  <span class="text-xs text-[#64748B] block">Đơn giá phí quản lý</span>
+                  <span class="font-semibold text-[#0D9488] mt-1 block tabular-nums">7.000 ₫ / m² / tháng</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tab 2: Residents -->
+            <div id="apt-tab-residents" class="apt-tab-panel hidden bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                    <th class="py-3 px-6">Mã CD</th>
+                    <th class="py-3 px-4">Họ và tên</th>
+                    <th class="py-3 px-4">Ngày sinh</th>
+                    <th class="py-3 px-4">Số CCCD</th>
+                    <th class="py-3 px-4">Quan hệ với chủ hộ</th>
+                    <th class="py-3 px-6 text-center">Trạng thái cư trú</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#F1F5F9]">
+                  <tr>
+                    <td class="py-3.5 px-6 tabular-nums font-medium">CD-0012</td>
+                    <td class="py-3.5 px-4 font-semibold text-[#0F172A]">Lê Hoàng Nam</td>
+                    <td class="py-3.5 px-4 tabular-nums text-[#64748B]">14/05/1986</td>
+                    <td class="py-3.5 px-4 tabular-nums">001086004821</td>
+                    <td class="py-3.5 px-4"><span class="px-2 py-0.5 rounded bg-[#F0FDFA] text-[#0D9488] text-xs font-medium">Chủ hộ</span></td>
+                    <td class="py-3.5 px-6 text-center"><span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#ECFDF5] text-[#059669]">Thường trú</span></td>
+                  </tr>
+                  <tr>
+                    <td class="py-3.5 px-6 tabular-nums font-medium">CD-0013</td>
+                    <td class="py-3.5 px-4 font-medium text-[#0F172A]">Phạm Thị Lan Anh</td>
+                    <td class="py-3.5 px-4 tabular-nums text-[#64748B]">22/09/1989</td>
+                    <td class="py-3.5 px-4 tabular-nums">001189009312</td>
+                    <td class="py-3.5 px-4 text-[#475569]">Vợ</td>
+                    <td class="py-3.5 px-6 text-center"><span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#ECFDF5] text-[#059669]">Thường trú</span></td>
+                  </tr>
+                  <tr>
+                    <td class="py-3.5 px-6 tabular-nums font-medium">CD-0014</td>
+                    <td class="py-3.5 px-4 font-medium text-[#0F172A]">Lê Minh Khôi</td>
+                    <td class="py-3.5 px-4 tabular-nums text-[#64748B]">10/02/2016</td>
+                    <td class="py-3.5 px-4 tabular-nums">—</td>
+                    <td class="py-3.5 px-4 text-[#475569]">Con</td>
+                    <td class="py-3.5 px-6 text-center"><span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#ECFDF5] text-[#059669]">Thường trú</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Tab 3: Vehicles (UC26) -->
+            <div id="apt-tab-vehicles" class="apt-tab-panel hidden bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                    <th class="py-3 px-6">Biển số xe</th>
+                    <th class="py-3 px-4">Loại xe</th>
+                    <th class="py-3 px-4">Hãng / Màu xe</th>
+                    <th class="py-3 px-4">Chủ phương tiện</th>
+                    <th class="py-3 px-4 text-right">Phí tháng</th>
+                    <th class="py-3 px-6 text-center">Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#F1F5F9]">
+                  <tr>
+                    <td class="py-3.5 px-6 font-semibold text-[#0F172A] tabular-nums">29A-00001</td>
+                    <td class="py-3.5 px-4"><span class="px-2 py-0.5 rounded bg-slate-100 text-[#475569] text-xs font-medium">CAR (Ô tô)</span></td>
+                    <td class="py-3.5 px-4 text-[#475569]">Mazda CX-5 • Trắng</td>
+                    <td class="py-3.5 px-4">Lê Hoàng Nam</td>
+                    <td class="py-3.5 px-4 text-right font-semibold tabular-nums">1.200.000 ₫</td>
+                    <td class="py-3.5 px-6 text-center"><span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#ECFDF5] text-[#059669]">ACTIVE</span></td>
+                  </tr>
+                  <tr>
+                    <td class="py-3.5 px-6 font-semibold text-[#0F172A] tabular-nums">29B-00002</td>
+                    <td class="py-3.5 px-4"><span class="px-2 py-0.5 rounded bg-slate-100 text-[#475569] text-xs font-medium">MOTORBIKE (Xe máy)</span></td>
+                    <td class="py-3.5 px-4 text-[#475569]">Honda Lead • Xanh ngọc</td>
+                    <td class="py-3.5 px-4">Phạm Thị Lan Anh</td>
+                    <td class="py-3.5 px-4 text-right font-semibold tabular-nums">70.000 ₫</td>
+                    <td class="py-3.5 px-6 text-center"><span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#ECFDF5] text-[#059669]">ACTIVE</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Tab 4: Finance -->
+            <div id="apt-tab-finance" class="apt-tab-panel hidden space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="bg-white border border-[#E2E8F0] rounded-[12px] p-4">
+                  <span class="text-xs text-[#64748B]">Tổng phải đóng kỳ 12/2026</span>
+                  <div class="text-xl font-bold text-[#0F172A] tabular-nums mt-1">2.168.500 ₫</div>
+                </div>
+                <div class="bg-white border border-[#E2E8F0] rounded-[12px] p-4">
+                  <span class="text-xs text-[#64748B]">Đã thanh toán</span>
+                  <div class="text-xl font-bold text-[#059669] tabular-nums mt-1">1.270.000 ₫</div>
+                </div>
+                <div class="bg-white border border-[#E2E8F0] rounded-[12px] p-4">
+                  <span class="text-xs text-[#64748B]">Còn thiếu</span>
+                  <div class="text-xl font-bold text-[#DC2626] tabular-nums mt-1">898.500 ₫</div>
+                </div>
+              </div>
+              <div class="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
+                <table class="w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                      <th class="py-3 px-6">Khoản thu</th>
+                      <th class="py-3 px-4">Kỳ thu</th>
+                      <th class="py-3 px-4 text-right">Phải đóng</th>
+                      <th class="py-3 px-4 text-right">Đã đóng</th>
+                      <th class="py-3 px-6 text-center">Trạng thái</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-[#F1F5F9]">
+                    <tr>
+                      <td class="py-3.5 px-6 font-medium">Phí gửi xe tháng (1 Ô tô + 1 Xe máy)</td>
+                      <td class="py-3.5 px-4 tabular-nums">12/2026</td>
+                      <td class="py-3.5 px-4 text-right tabular-nums">1.270.000 ₫</td>
+                      <td class="py-3.5 px-4 text-right tabular-nums text-[#059669]">1.270.000 ₫</td>
+                      <td class="py-3.5 px-6 text-center"><span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#ECFDF5] text-[#059669]">PAID</span></td>
+                    </tr>
+                    <tr>
+                      <td class="py-3.5 px-6 font-medium">Phí quản lý chung cư (85.5 m²)</td>
+                      <td class="py-3.5 px-4 tabular-nums">12/2026</td>
+                      <td class="py-3.5 px-4 text-right tabular-nums">598.500 ₫</td>
+                      <td class="py-3.5 px-4 text-right tabular-nums">0 ₫</td>
+                      <td class="py-3.5 px-6 text-center"><span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#FEF2F2] text-[#DC2626]">UNPAID</span></td>
+                    </tr>
+                    <tr>
+                      <td class="py-3.5 px-6 font-medium">Phí Điện & Nước sinh hoạt</td>
+                      <td class="py-3.5 px-4 tabular-nums">12/2026</td>
+                      <td class="py-3.5 px-4 text-right tabular-nums">300.000 ₫</td>
+                      <td class="py-3.5 px-4 text-right tabular-nums">0 ₫</td>
+                      <td class="py-3.5 px-6 text-center"><span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#FEF2F2] text-[#DC2626]">UNPAID</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+<!-- ================================================================= -->
+<!-- SCREEN: QUẢN LÝ CƯ DÂN (UC16 - UC17) -->
+<!-- ================================================================= -->
+<section id="screen-residents" class="screen-section hidden space-y-6 animate-fade-in">
+
+  <div class="flex items-center justify-between">
+    <div>
+      <h1 class="text-2xl font-semibold text-[#0F172A]">Quản lý cư dân</h1>
+      <p class="text-sm text-[#64748B] mt-1">Danh sách và thông tin cư dân</p>
+    </div>
+
+    <button onclick="openAddResidentModal()"
+      class="h-10 px-4 bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-medium rounded-lg">
+      + Thêm cư dân
+    </button>
+  </div>
+
+  <div class="bg-white border border-[#E2E8F0] rounded-xl p-4">
+    <input id="resident-search" type="text"
+      oninput="renderResidentsTable()"
+      placeholder="Tìm mã cư dân, họ tên hoặc CCCD..."
+      class="w-full border border-slate-200 rounded-lg p-2 text-sm">
+  </div>
+
+  <div class="bg-white border border-[#E2E8F0] rounded-xl overflow-x-auto">
+    <table class="w-full text-sm text-left">
+      <thead class="bg-slate-50 text-slate-600">
+        <tr>
+          <th class="p-3">STT</th>
+          <th class="p-3">Mã cư dân</th>
+          <th class="p-3">Họ tên</th>
+          <th class="p-3">Ngày sinh</th>
+          <th class="p-3">Giới tính</th>
+          <th class="p-3">CCCD</th>
+          <th class="p-3">SĐT</th>
+          <th class="p-3">Căn hộ</th>
+          <th class="p-3">Quan hệ</th>
+          <th class="p-3">Trạng thái</th>
+          <th class="p-3">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody id="residents-table-body">
+        <tr>
+          <td colspan="11" class="p-6 text-center text-slate-400">
+            Chưa có dữ liệu cư dân
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+</section>
+
+<!-- MODAL THÊM CƯ DÂN -->
+
+<!-- ===================================================== -->
+<!-- SCREEN: BIẾN ĐỘNG NHÂN KHẨU - UC18 -->
+<!-- ===================================================== -->
+
+<section id="screen-resident-changes"
+ class="screen-section hidden space-y-6 animate-fade-in">
+
+  <!-- Tiêu đề -->
+  <div>
+    <h1 class="text-2xl font-semibold text-[#0F172A]">
+      Biến động nhân khẩu
+    </h1>
+    <p class="text-sm text-[#64748B] mt-1">
+      Theo dõi tăng, giảm và thay đổi quan hệ cư dân
+    </p>
+  </div>
+
+  <!-- Chọn căn hộ -->
+  <div class="bg-white border border-[#E2E8F0] rounded-xl p-5">
+
+    <h2 class="font-semibold text-[#0F172A] mb-4">
+      1. Chọn căn hộ
+    </h2>
+
+    <label class="block text-sm font-medium mb-2">
+      Căn hộ *
+    </label>
+
+<select
+  id="uc18-apartment"
+  onchange="loadUC18Residents()"
+  class="w-full border border-slate-300 rounded-lg p-3"
+>
+  <option value="">-- Chọn căn hộ --</option>
+</select>
+<div id="uc18-current-count"
+     class="mt-2 rounded-lg bg-teal-50 p-3 text-teal-700">
+    Vui lòng chọn căn hộ để xem số cư dân hiện tại.
+</div>
+  </div>
+
+  <!-- Danh sách cư dân hiện tại -->
+  <div class="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden">
+
+    <div class="p-5 border-b border-[#E2E8F0]">
+      <h2 class="font-semibold text-[#0F172A]">
+        2. Danh sách cư dân hiện tại
+      </h2>
+      <p class="text-xs text-[#64748B] mt-1">
+        Dữ liệu lấy từ màn hình Quản lý cư dân
+      </p>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm text-left">
+
+        <thead class="bg-slate-50 text-slate-600">
+          <tr>
+            <th class="p-3">Mã cư dân</th>
+            <th class="p-3">Họ tên</th>
+            <th class="p-3">Ngày sinh</th>
+            <th class="p-3">CCCD</th>
+            <th class="p-3">Quan hệ</th>
+            <th class="p-3">Trạng thái</th>
+          </tr>
+        </thead>
+
+        <tbody id="uc18-residents-body">
+          <tr>
+            <td colspan="7"
+              class="p-6 text-center text-slate-400">
+              Vui lòng chọn căn hộ
+            </td>
+          </tr>
+        </tbody>
+
+      </table>
+    </div>
+  </div>
+
+  <!-- Form biến động -->
+  <div class="bg-white border border-[#E2E8F0] rounded-xl p-5">
+
+    <h2 class="font-semibold text-[#0F172A] mb-4">
+      3. Ghi nhận biến động
+    </h2>
+
+    <form id="uc18-form"
+      onsubmit="return saveResidentChange(event)"
+      class="space-y-4">
+
+      <!-- Loại biến động -->
+      <div>
+        <label class="block text-sm font-medium mb-2">
+          Loại biến động *
+        </label>
+
+        <select id="uc18-type"
+          required
+          onchange="updateUC18Form()"
+          class="w-full border border-[#E2E8F0] rounded-lg p-2.5 text-sm">
+
+          <option value="">-- Chọn loại biến động --</option>
+          <option value="INCREASE">INCREASE - Tăng nhân khẩu</option>
+          <option value="DECREASE">DECREASE - Giảm nhân khẩu</option>
+          <option value="RELATIONSHIP_CHANGE">
+            RELATIONSHIP_CHANGE - Thay đổi quan hệ
+          </option>
+
+        </select>
+      </div>
+
+      <!-- Chọn cư dân cũ -->
+      <div id="uc18-existing-resident" class="hidden">
+
+        <label class="block text-sm font-medium mb-2">
+          Chọn cư dân *
+        </label>
+
+        <select id="uc18-resident-select"
+          onchange="showUC18OldRelationship()"
+          class="w-full border border-[#E2E8F0] rounded-lg p-2.5 text-sm">
+
+          <option value="">-- Chọn cư dân --</option>
+
+        </select>
+
+      </div>
+
+      <!-- Thông tin cư dân mới -->
+      <div id="uc18-new-resident" class="hidden">
+
+        <h3 class="text-sm font-semibold text-[#0D9488] mb-3">
+          Thông tin cư dân mới
+        </h3>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+          <div>
+            <label class="block text-sm mb-1">Họ và tên *</label>
+            <input id="uc18-name"
+              class="w-full border rounded-lg p-2.5 text-sm"
+              placeholder="Nhập họ tên">
+          </div>
+
+          <div>
+            <label class="block text-sm mb-1">Ngày sinh *</label>
+            <input id="uc18-dob" type="date"
+              class="w-full border rounded-lg p-2.5 text-sm">
+          </div>
+
+          <div>
+            <label class="block text-sm mb-1">Giới tính *</label>
+            <select id="uc18-gender"
+              class="w-full border rounded-lg p-2.5 text-sm">
+              <option value="">Chọn giới tính</option>
+              <option>Nam</option>
+              <option>Nữ</option>
+              <option>Khác</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-sm mb-1">CCCD *</label>
+            <input id="uc18-cccd"
+              class="w-full border rounded-lg p-2.5 text-sm"
+              placeholder="Nhập số CCCD">
+          </div>
+
+          <div>
+            <label class="block text-sm mb-1">Số điện thoại *</label>
+            <input id="uc18-phone"
+              class="w-full border rounded-lg p-2.5 text-sm"
+              placeholder="Nhập số điện thoại">
+          </div>
+
+          <div>
+            <label class="block text-sm mb-1">
+              Quan hệ với chủ hộ *
+            </label>
+
+            <select id="uc18-relation"
+              class="w-full border rounded-lg p-2.5 text-sm">
+              <option value="">Chọn quan hệ</option>
+              <option>Chủ hộ</option>
+              <option>Vợ/Chồng</option>
+              <option>Con</option>
+              <option>Cha/Mẹ</option>
+              <option>Khác</option>
+            </select>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Quan hệ mới -->
+      <div id="uc18-new-relationship" class="hidden">
+
+        <label class="block text-sm font-medium mb-2">
+          Quan hệ mới *
+        </label>
+
+        <select id="uc18-relationship"
+          class="w-full border border-[#E2E8F0] rounded-lg p-2.5 text-sm">
+
+          <option value="">-- Chọn quan hệ mới --</option>
+          <option>Chủ hộ</option>
+          <option>Vợ/Chồng</option>
+          <option>Con</option>
+          <option>Cha/Mẹ</option>
+          <option>Khác</option>
+
+        </select>
+
+        <p id="uc18-old-relationship"
+          class="text-xs text-[#64748B] mt-2"></p>
+
+      </div>
+
+      <!-- Ngày biến động -->
+      <div>
+        <label class="block text-sm font-medium mb-2">
+          Ngày biến động *
+        </label>
+
+        <input id="uc18-date"
+          type="date"
+          required
+          class="w-full md:w-1/2 border border-[#E2E8F0] rounded-lg p-2.5 text-sm">
+      </div>
+
+      <!-- Lý do -->
+      <div>
+        <label class="block text-sm font-medium mb-2">
+          Lý do *
+        </label>
+
+        <textarea id="uc18-reason"
+          required
+          rows="3"
+          placeholder="Nhập lý do biến động..."
+          class="w-full border border-[#E2E8F0] rounded-lg p-3 text-sm"></textarea>
+      </div>
+
+      <div class="flex justify-end gap-3">
+
+        <button type="reset"
+          onclick="resetUC18Form()"
+          class="h-10 px-4 border border-[#E2E8F0] rounded-lg text-sm">
+          Làm mới
+        </button>
+
+        <button type="submit"
+          class="h-10 px-5 bg-[#0D9488] hover:bg-[#0F766E] text-white rounded-lg text-sm font-medium">
+          Lưu biến động
+        </button>
+
+      </div>
+
+    </form>
+  </div>
+
+  <!-- Lịch sử biến động -->
+  <div class="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden">
+
+    <div class="p-5 border-b border-[#E2E8F0]">
+      <h2 class="font-semibold text-[#0F172A]">
+        4. Lịch sử biến động
+      </h2>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm text-left">
+
+        <thead class="bg-slate-50 text-slate-600">
+          <tr>
+            <th class="p-3">Mã biến động</th>
+            <th class="p-3">Căn hộ</th>
+            <th class="p-3">Cư dân</th>
+            <th class="p-3">Loại biến động</th>
+            <th class="p-3">Ngày biến động</th>
+            <th class="p-3">Lý do</th>
+            <th class="p-3">Người ghi nhận</th>
+            <th class="p-3">Ngày tạo</th>
+          </tr>
+        </thead>
+
+        <tbody id="uc18-history-body">
+          <tr>
+            <td colspan="8"
+              class="p-6 text-center text-slate-400">
+              Chưa có lịch sử biến động
+            </td>
+          </tr>
+        </tbody>
+
+      </table>
+    </div>
+  </div>
+
+</section>
+
+<!-- ===================================================== -->
+<!-- SCREEN: QUẢN LÝ TẠM TRÚ TẠM VẮNG - UC19 -->
+<!-- ===================================================== -->
+<section id="screen-residence-records"
+ class="screen-section hidden space-y-6 animate-fade-in">
+
+  <div>
+    <h1 class="text-2xl font-semibold text-[#0F172A]">
+      Quản lý tạm trú, tạm vắng
+    </h1>
+    <p class="text-sm text-[#64748B] mt-1">
+      Quản lý hồ sơ đăng ký tạm trú và tạm vắng của cư dân (UC19)
+    </p>
+  </div>
+
+  <!-- Form đăng ký -->
+  <div class="bg-white border border-[#E2E8F0] rounded-xl p-5">
+    <h2 class="font-semibold text-[#0F172A] mb-4">
+      Đăng ký tạm trú / tạm vắng
+    </h2>
+
+    <form id="uc19-form" onsubmit="saveResidenceRecord(event)"
+      class="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+      <div>
+        <label class="block text-sm font-medium mb-2">Cư dân *</label>
+        <select id="uc19-resident" required
+          class="w-full border border-[#E2E8F0] rounded-lg p-2.5 text-sm">
+          <option value="">-- Chọn cư dân --</option>
+        </select>
+      <div>
+  <label class="block text-sm font-medium mb-2">Căn hộ</label>
+  <input id="uc19-apartment" type="text" readonly
+    placeholder="Tự động theo cư dân đã chọn"
+    class="w-full border border-[#E2E8F0] rounded-lg p-2.5 text-sm bg-slate-50">
+</div>
+        <label class="block text-sm font-medium mb-2">Loại đăng ký *</label>
+        <select id="uc19-type" required
+          class="w-full border border-[#E2E8F0] rounded-lg p-2.5 text-sm">
+          <option value="">-- Chọn loại đăng ký --</option>
+          <option value="TEMPORARY_RESIDENCE">TEMPORARY_RESIDENCE - Tạm trú</option>
+          <option value="TEMPORARY_ABSENCE">TEMPORARY_ABSENCE - Tạm vắng</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium mb-2">Ngày bắt đầu *</label>
+        <input id="uc19-start" type="date" required
+          class="w-full border border-[#E2E8F0] rounded-lg p-2.5 text-sm">
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium mb-2">Ngày kết thúc dự kiến *</label>
+        <input id="uc19-end" type="date" required
+          class="w-full border border-[#E2E8F0] rounded-lg p-2.5 text-sm">
+      </div>
+
+      <div class="md:col-span-2">
+        <label class="block text-sm font-medium mb-2">Lý do *</label>
+        <textarea id="uc19-reason" rows="3" required
+          placeholder="Nhập lý do đăng ký..."
+          class="w-full border border-[#E2E8F0] rounded-lg p-3 text-sm"></textarea>
+      </div>
+
+      <div class="md:col-span-2 flex justify-end gap-3">
+        <button type="reset"
+          class="h-10 px-4 border border-[#E2E8F0] rounded-lg text-sm">
+          Làm mới
+        </button>
+        <button type="submit"
+          class="h-10 px-5 bg-[#0D9488] hover:bg-[#0F766E] text-white rounded-lg text-sm font-medium">
+          Lưu hồ sơ
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Danh sách hồ sơ -->
+  <div class="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden">
+
+    <div class="p-5 border-b border-[#E2E8F0]">
+      <h2 class="font-semibold text-[#0F172A]">Danh sách đăng ký</h2>
+      <p class="text-xs text-[#64748B] mt-1">
+        Theo dõi hồ sơ tạm trú và tạm vắng
+      </p>
+    </div>
+
+    <div class="p-4 flex flex-wrap gap-3">
+      <input id="uc19-search" type="text"
+        oninput="renderResidenceRecords()"
+        placeholder="Tìm mã hồ sơ hoặc tên cư dân..."
+        class="flex-1 min-w-[220px] border border-[#E2E8F0] rounded-lg p-2.5 text-sm">
+
+      <select id="uc19-filter"
+        onchange="renderResidenceRecords()"
+        class="border border-[#E2E8F0] rounded-lg p-2.5 text-sm">
+        <option value="ALL">Tất cả trạng thái</option>
+        <option value="ACTIVE">ACTIVE - Còn hiệu lực</option>
+        <option value="EXPIRED">EXPIRED - Đã hết hạn</option>
+        <option value="CANCELLED">CANCELLED - Đã hủy</option>
+      </select>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="bg-[#F8FAFC] text-[#64748B] text-xs">
+          <tr>
+            <th class="p-3">Mã hồ sơ</th>
+            <th class="p-3">Cư dân</th>
+            <th class="p-3">Căn hộ</th>
+            <th class="p-3">Loại đăng ký</th>
+            <th class="p-3">Ngày bắt đầu</th>
+            <th class="p-3">Ngày kết thúc</th>
+            <th class="p-3">Lý do</th>
+            <th class="p-3">Trạng thái</th>
+            <th class="p-3">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody id="uc19-records-body" class="divide-y divide-[#F1F5F9]">
+          <tr>
+            <td colspan="9" class="p-6 text-center text-slate-400">
+              Chưa có hồ sơ đăng ký
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+
+<div id="modal-add-resident"
+     class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
+
+  <div class="bg-white rounded-xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
+
+    <h2 class="text-xl font-bold mb-5">Thêm cư dân</h2>
+<form id="form-add-resident" onsubmit="handleAddResident(event)">
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+        <div>
+          <label class="block text-sm mb-1">Mã cư dân *</label>
+          <input id="new-resident-id" required
+            placeholder="Ví dụ: CD001"
+            class="w-full border rounded-lg p-2">
+        </div>
+
+        <div>
+          <label class="block text-sm mb-1">Họ tên *</label>
+          <input id="new-resident-name" required
+            class="w-full border rounded-lg p-2">
+        </div>
+
+        <div>
+          <label class="block text-sm mb-1">Ngày sinh *</label>
+          <input id="new-resident-dob" type="date" required
+            class="w-full border rounded-lg p-2">
+        </div>
+
+        <div>
+          <label class="block text-sm mb-1">Giới tính *</label>
+          <select id="new-resident-gender" required
+            class="w-full border rounded-lg p-2">
+            <option value="">Chọn giới tính</option>
+            <option>Nam</option>
+            <option>Nữ</option>
+            <option>Khác</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-sm mb-1">CCCD *</label>
+          <input id="new-resident-cccd" required
+            class="w-full border rounded-lg p-2">
+        </div>
+
+        <div>
+          <label class="block text-sm mb-1">Số điện thoại *</label>
+          <input id="new-resident-phone" required
+            class="w-full border rounded-lg p-2">
+        </div>
+
+        <div>
+          <label class="block text-sm mb-1">Căn hộ *</label>
+        <select id="new-resident-apartment" required
+  class="w-full border rounded-lg p-2">
+  <option value="">-- Chọn căn hộ --</option>
+</select>
+        </div>
+
+        <div>
+          <label class="block text-sm mb-1">Quan hệ với chủ hộ *</label>
+          <select id="new-resident-relation" required
+            class="w-full border rounded-lg p-2">
+            <option value="">Chọn quan hệ</option>
+            <option>Chủ hộ</option>
+            <option>Vợ/Chồng</option>
+            <option>Con</option>
+            <option>Cha/Mẹ</option>
+            <option>Khác</option>
+          </select>
+        </div>
+
+        <div class="md:col-span-2">
+          <label class="block text-sm mb-1">Địa chỉ liên hệ</label>
+          <input id="new-resident-address"
+            class="w-full border rounded-lg p-2">
+        </div>
+
+        <div>
+          <label class="block text-sm mb-1">Chủ sở hữu</label>
+          <select id="new-resident-owner"
+            class="w-full border rounded-lg p-2">
+            <option value="false">Không</option>
+            <option value="true">Có</option>
+          </select>
+        </div>
+
+      </div>
+
+      <div class="flex justify-end gap-3 mt-6">
+        <button type="button"
+          onclick="closeModal('modal-add-resident')"
+          class="px-4 py-2 border rounded-lg">
+          Hủy
+        </button>
+
+        <button type="submit"
+          class="px-4 py-2 bg-teal-600 text-white rounded-lg">
+          Lưu cư dân
+        </button>
+      </div>
+
+    </form>
+  </div>
+</div>
+
+
+
+        <!-- ================================================================= -->
+        <!-- SCREEN 3: LẬP DANH SÁCH PHÍ DỊCH VỤ & GỬI XE (UC23, UC28, UC31)   -->
+        <!-- ================================================================= -->
+        <section id="screen-fee-setup" class="screen-section hidden space-y-6 animate-fade-in">
+          <div>
+            <h1 class="text-2xl font-semibold text-[#0F172A] tracking-tight">Lập danh sách phí dịch vụ & gửi xe</h1>
+            <p class="text-sm text-[#64748B] mt-0.5">Tự động tính toán công nợ theo chỉ số tiêu thụ điện/nước hoặc danh sách phương tiện đăng ký (UC23, UC28, UC31)</p>
+          </div>
+
+          <!-- Top Split-Flow Card: Configuration -->
+          <div class="bg-white border border-[#CCFBF1] rounded-[12px] p-6">
+            <div class="flex items-center gap-2 text-sm font-semibold text-[#0D9488] mb-4">
+              <span class="w-6 h-6 rounded-full bg-[#F0FDFA] border border-[#CCFBF1] flex items-center justify-center text-xs">1</span>
+              <span>Cấu hình kỳ thu & Phương pháp tính phí</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+              <div>
+                <label class="block text-xs font-medium text-[#0F172A] mb-1.5">Kỳ thu áp dụng</label>
+                <select id="fee-gen-period" class="w-full h-10 px-3 text-sm bg-white border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:border-[#0D9488]">
+                  <option value="12/2026">Tháng 12/2026</option>
+                  <option value="01/2027">Tháng 01/2027</option>
+                </select>
+              </div>
+
+              <div class="md:col-span-2">
+                <label class="block text-xs font-medium text-[#0F172A] mb-1.5">Loại khoản thu / Dịch vụ</label>
+                <select id="fee-gen-type" onchange="renderGeneratedFeeTable()" class="w-full h-10 px-3 text-sm bg-white border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:border-[#0D9488]">
+                  <option value="utility">Phí Điện & Nước sinh hoạt theo chỉ số (UC31)</option>
+                  <option value="parking">Phí gửi xe hàng tháng — Xe máy 70.000đ | Ô tô 1.200.000đ (UC28)</option>
+                </select>
+              </div>
+
+              <div>
+                <button onclick="simulateFeeCalculation()" class="w-full h-10 px-4 bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-medium rounded-[8px] flex items-center justify-center gap-2 transition">
+                  <i data-lucide="sparkles" class="w-4 h-4"></i>
+                  <span>Tính toán & Lập danh sách</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Summary Strip -->
+          <div id="fee-gen-summary" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-white border border-[#E2E8F0] rounded-[12px] p-4 flex items-center justify-between">
+              <span class="text-xs font-medium text-[#64748B]">Tổng bản ghi được lập</span>
+              <span id="gen-count" class="text-lg font-bold text-[#0F172A] tabular-nums">4 bản ghi</span>
+            </div>
+            <div class="bg-white border border-[#E2E8F0] rounded-[12px] p-4 flex items-center justify-between">
+              <span class="text-xs font-medium text-[#64748B]">Tổng tiền phải thu phát sinh</span>
+              <span id="gen-total" class="text-lg font-bold text-[#0D9488] tabular-nums">660.000 ₫</span>
+            </div>
+            <div class="bg-white border border-[#E2E8F0] rounded-[12px] p-4 flex items-center justify-between">
+              <span class="text-xs font-medium text-[#64748B]">Trạng thái khởi tạo</span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#FFFBEB] text-[#D97706]">Chờ xác nhận chốt sổ</span>
+            </div>
+          </div>
+
+          <!-- Bottom Results Table -->
+          <div class="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
+            <div class="px-6 py-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2 text-sm font-semibold text-[#0F172A]">
+                <span class="w-6 h-6 rounded-full bg-[#F0FDFA] border border-[#CCFBF1] text-[#0D9488] flex items-center justify-center text-xs">2</span>
+                <span id="fee-gen-table-title">Bảng kết quả tính phí Điện & Nước — Kỳ 12/2026</span>
+              </div>
+              <button onclick="showToast('Đã xác nhận hoàn tất lập danh sách phí kỳ 12/2026!', 'success')" class="h-9 px-4 bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-medium rounded-[8px] flex items-center gap-1.5 transition">
+                <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                <span>Xác nhận hoàn tất lập danh sách</span>
+              </button>
+            </div>
+
+            <!-- Table Loading Skeleton -->
+            <div id="fee-gen-loading" class="hidden p-6 space-y-3">
+              <div class="h-9 bg-slate-100 rounded animate-pulse"></div>
+              <div class="h-9 bg-slate-100 rounded animate-pulse"></div>
+              <div class="h-9 bg-slate-100 rounded animate-pulse"></div>
+            </div>
+
+            <div id="fee-gen-table-wrapper" class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead id="fee-gen-thead"></thead>
+                <tbody id="fee-gen-tbody" class="divide-y divide-[#F1F5F9]"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- SCREEN 4: GHI NHẬN THU PHÍ & BIÊN LAI ĐIỆN TỬ (UC24)              -->
+        <!-- ================================================================= -->
+        <section id="screen-payment" class="screen-section hidden space-y-6 animate-fade-in">
+          <div>
+            <h1 class="text-2xl font-semibold text-[#0F172A] tracking-tight">Ghi nhận thu phí & Xuất biên lai</h1>
+            <p class="text-sm text-[#64748B] mt-0.5">Tìm kiếm công nợ căn hộ, ghi nhận thanh toán tiền mặt hoặc chuyển khoản và phát hành biên lai điện tử (UC24)</p>
+          </div>
+
+          <!-- 2-Column POS Layout (60% Left / 40% Right) -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- LEFT COLUMN (7 cols ~ 60%): Select Apartment & Unpaid Fee Items -->
+            <div class="lg:col-span-7 bg-white border border-[#E2E8F0] rounded-[12px] p-6 space-y-5">
+              <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-2">Bước 1: Chọn căn hộ cần thanh toán</label>
+                <div class="grid grid-cols-3 gap-2.5">
+                  <button type="button" onclick="selectPaymentApartment('A101')" data-payapt="A101"
+                    class="pay-apt-btn p-3 rounded-[8px] border border-[#0D9488] bg-[#F0FDFA] text-left transition">
+                    <div class="font-semibold text-sm text-[#0F172A]">Căn hộ A101</div>
+                    <div class="text-xs text-[#64748B] mt-0.5">Lê Hoàng Nam</div>
+                  </button>
+                  <button type="button" onclick="selectPaymentApartment('A102')" data-payapt="A102"
+                    class="pay-apt-btn p-3 rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-slate-50 text-left transition">
+                    <div class="font-semibold text-sm text-[#0F172A]">Căn hộ A102</div>
+                    <div class="text-xs text-[#64748B] mt-0.5">Trần Minh Tuấn</div>
+                  </button>
+                  <button type="button" onclick="selectPaymentApartment('B205')" data-payapt="B205"
+                    class="pay-apt-btn p-3 rounded-[8px] border border-[#E2E8F0] bg-white hover:bg-slate-50 text-left transition">
+                    <div class="font-semibold text-sm text-[#0F172A]">Căn hộ B205</div>
+                    <div class="text-xs text-[#64748B] mt-0.5">Đỗ Thị Hồng Hạnh</div>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-2.5">
+                  <label class="block text-xs font-semibold uppercase tracking-wider text-[#64748B]">Bước 2: Chọn khoản phí công nợ</label>
+                  <span id="pay-apt-owner-label" class="text-xs text-[#0D9488] font-medium">Chủ hộ: Lê Hoàng Nam</span>
+                </div>
+
+                <div id="payment-fee-list" class="space-y-3"></div>
+              </div>
+            </div>
+
+            <!-- RIGHT COLUMN (5 cols ~ 40%): Payment Recording Form -->
+            <div class="lg:col-span-5 bg-white border border-[#E2E8F0] rounded-[12px] p-6 space-y-5">
+              <div class="pb-4 border-b border-[#E2E8F0]">
+                <span class="text-xs font-semibold uppercase tracking-wider text-[#64748B]">Bước 3: Thông tin giao dịch</span>
+                <h2 id="pay-selected-fee-name" class="text-base font-semibold text-[#0F172A] mt-1">Phí quản lý chung cư (12/2026)</h2>
+                <div class="mt-3 p-3 rounded-[8px] bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between text-xs">
+                  <span class="text-[#64748B]">Số tiền còn thiếu:</span>
+                  <span id="pay-remaining-display" class="text-base font-bold text-[#DC2626] tabular-nums">598.500 ₫</span>
+                </div>
+              </div>
+
+              <form onsubmit="submitPayment(event)" class="space-y-4">
+                <!-- Payment Method Segmented Toggle -->
+                <div>
+                  <label class="block text-xs font-medium text-[#0F172A] mb-1.5">Phương thức thanh toán</label>
+                  <div class="grid grid-cols-2 gap-2 p-1 bg-[#F8FAFC] border border-[#E2E8F0] rounded-[8px]">
+                    <button type="button" onclick="setPaymentMethod('CASH')" id="btn-method-cash"
+                      class="py-2 text-xs font-semibold rounded-[6px] bg-white text-[#0D9488] border border-[#E2E8F0] transition">
+                      TIỀN MẶT (CASH)
+                    </button>
+                    <button type="button" onclick="setPaymentMethod('BANK_TRANSFER')" id="btn-method-bank"
+                      class="py-2 text-xs font-medium rounded-[6px] text-[#64748B] hover:text-[#0F172A] transition">
+                      CHUYỂN KHOẢN
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Bank Transaction Code (Dynamic when BANK_TRANSFER selected) -->
+                <div id="bank-tx-group" class="hidden animate-fade-in">
+                  <label class="block text-xs font-medium text-[#0F172A] mb-1.5">Mã giao dịch ngân hàng <span class="text-[#DC2626]">*</span></label>
+                  <input id="pay-bank-ref" type="text" placeholder="VD: FT26342891024..."
+                    class="w-full h-10 px-3 text-sm bg-white border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:border-[#0D9488]" />
+                </div>
+
+                <div>
+                  <div class="flex items-center justify-between mb-1.5">
+                    <label class="block text-xs font-medium text-[#0F172A]">Số tiền thực nhận (VNĐ) <span class="text-[#DC2626]">*</span></label>
+                    <button type="button" onclick="fillFullRemaining()" class="text-[11px] font-medium text-[#0D9488] hover:underline">Đóng đủ công nợ</button>
+                  </div>
+                  <input id="pay-amount-input" type="number" required value="598500"
+                    class="w-full h-10 px-3 text-sm font-semibold tabular-nums bg-white border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:border-[#0D9488]" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-medium text-[#0F172A] mb-1.5">Người nộp tiền <span class="text-[#DC2626]">*</span></label>
+                  <input id="pay-payer-input" type="text" required value="Lê Hoàng Nam"
+                    class="w-full h-10 px-3 text-sm bg-white border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:border-[#0D9488]" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-medium text-[#0F172A] mb-1.5">Ghi chú</label>
+                  <input id="pay-note-input" type="text" placeholder="Thu phí kỳ 12/2026 tại quầy lễ tân..."
+                    class="w-full h-10 px-3 text-sm bg-white border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:border-[#0D9488]" />
+                </div>
+
+                <button type="submit"
+                  class="w-full h-10 bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-medium rounded-[8px] flex items-center justify-center gap-2 transition">
+                  <i data-lucide="check-circle" class="w-4 h-4"></i>
+                  <span>Xác nhận thanh toán & Xuất biên lai</span>
+                </button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- SCREEN 5: PHÂN QUYỀN & KẾ NHIỆM ROOTADMIN (UC06 - UC11)           -->
+        <!-- ================================================================= -->
+        <section id="screen-succession" class="screen-section hidden space-y-6 animate-fade-in">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h1 class="text-2xl font-semibold text-[#0F172A] tracking-tight">Phân quyền & Cơ chế kế nhiệm RootAdmin</h1>
+              <p class="text-sm text-[#64748B] mt-0.5">Giám sát chu kỳ xác nhận hoạt động 7 ngày và chỉ định Admin kế nhiệm tự động (UC08 – UC11)</p>
+            </div>
+            <button onclick="openModal('modal-report-check')" class="h-9 px-4 bg-white border border-[#E2E8F0] hover:bg-slate-50 text-sm font-medium text-[#0F172A] rounded-[8px] flex items-center gap-2 transition self-start">
+              <i data-lucide="file-check" class="w-4 h-4 text-[#0D9488]"></i>
+              <span>Gửi báo cáo kiểm tra (UC09)</span>
+            </button>
+          </div>
+
+          <!-- Top 2 Side-by-Side Status Cards -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Left Card: Current RootAdmin & 7-Day Heartbeat -->
+            <div class="bg-white border border-[#E2E8F0] rounded-[12px] p-6 flex flex-col justify-between space-y-5">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#F0FDFA] text-[#0D9488] border border-[#CCFBF1]">ROOT_ADMIN HIỆN TẠI</span>
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#ECFDF5] text-[#059669]">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#059669]"></span>Đang hoạt động
+                  </span>
+                </div>
+
+                <div class="mt-4 flex items-center gap-3.5">
+                  <div class="w-12 h-12 rounded-full bg-[#0D9488] text-white font-semibold flex items-center justify-center text-base">MQ</div>
+                  <div>
+                    <h3 class="text-base font-semibold text-[#0F172A]">Nguyễn Minh Quân</h3>
+                    <p class="text-xs text-[#64748B]">Username: <span class="font-medium text-[#0F172A]">root_admin</span> • Xác nhận gần nhất: <span id="last-confirmed-time" class="tabular-nums">07/12/2026 09:15</span></p>
+                  </div>
+                </div>
+
+                <!-- 7-Day Countdown Progress Bar -->
+                <div class="mt-5 p-4 rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0]">
+                  <div class="flex items-center justify-between text-xs mb-2">
+                    <span class="text-[#64748B]">Thời hạn quy tắc chuyển quyền tự động (7 ngày):</span>
+                    <span id="countdown-label" class="font-semibold text-[#0D9488] tabular-nums">Còn 5 ngày 14 giờ</span>
+                  </div>
+                  <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                    <div id="main-heartbeat-bar" class="h-full bg-[#0D9488] rounded-full transition-all duration-500" style="width: 78%"></div>
+                  </div>
+                  <p class="text-[11px] text-[#64748B] mt-2">Nếu quá thời hạn 7 ngày không xác nhận hoạt động, hệ thống tự động chuyển vai trò <code class="text-[#0F172A]">ROOT_ADMIN</code> cho người kế nhiệm.</p>
+                </div>
+              </div>
+
+              <div class="pt-1">
+                <button onclick="confirmRootHeartbeat()" class="w-full h-10 bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-medium rounded-[8px] flex items-center justify-center gap-2 transition">
+                  <i data-lucide="heart-pulse" class="w-4 h-4"></i>
+                  <span>Xác nhận hoạt động ngay (UC10)</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Right Card: Designated Successor Admin (UC08) -->
+            <div class="bg-white border border-[#E2E8F0] rounded-[12px] p-6 flex flex-col justify-between space-y-5">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-[#475569]">ADMIN KẾ NHIỆM ĐƯỢC CHỈ ĐỊNH</span>
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#ECFDF5] text-[#059669]">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#059669]"></span>ACTIVE
+                  </span>
+                </div>
+
+                <div class="mt-4 flex items-center gap-3.5">
+                  <div id="successor-avatar" class="w-12 h-12 rounded-full bg-[#F0FDFA] border border-[#CCFBF1] text-[#0D9488] font-semibold flex items-center justify-center text-base">TH</div>
+                  <div>
+                    <h3 id="successor-name" class="text-base font-semibold text-[#0F172A]">Trần Thu Hà</h3>
+                    <p class="text-xs text-[#64748B]">Username: <span id="successor-username" class="font-medium text-[#0F172A]">admin02</span> • SĐT: <span id="successor-phone" class="tabular-nums">0912 345 678</span></p>
+                  </div>
+                </div>
+
+                <div class="mt-5 p-4 rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0] space-y-2 text-xs">
+                  <div class="flex justify-between">
+                    <span class="text-[#64748B]">Trạng thái kế nhiệm:</span>
+                    <span class="font-semibold text-[#0D9488]">Sẵn sàng tiếp nhận (Đủ điều kiện)</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-[#64748B]">Thời điểm chỉ định:</span>
+                    <span class="tabular-nums text-[#0F172A]">01/11/2026 14:20</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-[#64748B]">Người thực hiện chỉ định:</span>
+                    <span class="text-[#0F172A]">Nguyễn Minh Quân (root_admin)</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pt-1">
+                <button onclick="openModal('modal-successor')" class="w-full h-10 bg-white border border-[#E2E8F0] hover:bg-slate-50 text-[#0F172A] text-sm font-medium rounded-[8px] flex items-center justify-center gap-2 transition">
+                  <i data-lucide="user-check" class="w-4 h-4 text-[#0D9488]"></i>
+                  <span>Thay đổi người kế nhiệm (UC08)</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Tabs: Inspection Reports (UC09/UC10) & Auto Transfer History (UC11) -->
+          <div class="bg-white border border-[#E2E8F0] rounded-[12px] overflow-hidden">
+            <div class="px-6 pt-4 border-b border-[#E2E8F0] flex gap-6 text-sm">
+              <button onclick="switchSuccessionTab('reports')" data-succtab="reports" class="succ-tab-btn pb-3 font-semibold text-[#0D9488] border-b-2 border-[#0D9488] transition">
+                Báo cáo kiểm tra hoạt động (UC09 / UC10)
+              </button>
+              <button onclick="switchSuccessionTab('history')" data-succtab="history" class="succ-tab-btn pb-3 font-medium text-[#64748B] hover:text-[#0F172A] border-b-2 border-transparent transition">
+                Lịch sử chuyển quyền tự động (UC11)
+              </button>
+            </div>
+
+            <!-- Tab 1: Reports Table -->
+            <div id="succ-tab-reports" class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                    <th class="py-3 px-6">Mã BC</th>
+                    <th class="py-3 px-4">Người gửi</th>
+                    <th class="py-3 px-4">Thời gian gửi</th>
+                    <th class="py-3 px-4">Nội dung kiểm tra</th>
+                    <th class="py-3 px-4 text-center">Trạng thái</th>
+                    <th class="py-3 px-6 text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="reports-tbody" class="divide-y divide-[#F1F5F9]"></tbody>
+              </table>
+            </div>
+
+            <!-- Tab 2: Auto Transfer Timeline (UC11) -->
+            <div id="succ-tab-history" class="hidden p-6">
+              <div class="relative pl-6 border-l-2 border-[#CCFBF1] space-y-6">
+                <div class="relative">
+                  <span class="w-3 h-3 rounded-full bg-[#0D9488] ring-4 ring-white absolute -left-[31px] top-1"></span>
+                  <div class="text-xs text-[#64748B] tabular-nums">15/08/2026 • 00:00:05 (Scheduler Auto-Transaction)</div>
+                  <div class="text-sm font-semibold text-[#0F172A] mt-0.5">Chuyển quyền ROOT_ADMIN tự động do quá hạn 7 ngày</div>
+                  <p class="text-xs text-[#475569] mt-1">Tài khoản kế nhiệm <span class="font-medium text-[#0D9488]">root_admin (Nguyễn Minh Quân)</span> được nâng cấp thành <code class="bg-slate-100 px-1 rounded">ROOT_ADMIN</code>. Tài khoản tiền nhiệm <code class="bg-slate-100 px-1 rounded">admin_old</code> chuyển về vai trò <code class="bg-slate-100 px-1 rounded">ADMIN</code>.</p>
+                </div>
+                <div class="relative">
+                  <span class="w-3 h-3 rounded-full bg-slate-300 ring-4 ring-white absolute -left-[31px] top-1"></span>
+                  <div class="text-xs text-[#64748B] tabular-nums">01/02/2026 • 09:00:00</div>
+                  <div class="text-sm font-semibold text-[#0F172A] mt-0.5">Khởi tạo tài khoản RootAdmin hệ thống BlueMoon</div>
+                  <p class="text-xs text-[#475569] mt-1">Thiết lập chính sách giám sát Heartbeat chu kỳ 7 ngày.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODALS (Electronic Receipt, Succession Selector, Profile, Password)   -->
+  <!-- ===================================================================== -->
+
+  <!-- MODAL 1: ELECTRONIC RECEIPT (UC24 - Biên lai điện tử) -->
+  <div id="modal-receipt" class="hidden fixed inset-0 z-50 bg-[#0F172A]/40 flex items-center justify-center p-4">
+    <div class="w-full max-w-[460px] bg-white border-2 border-[#0D9488] rounded-[12px] p-6 animate-fade-in">
+      <div class="flex items-center justify-between pb-4 receipt-dashed">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-[8px] bg-[#0D9488] text-white flex items-center justify-center font-bold text-sm">BM</div>
+          <div>
+            <div class="text-sm font-bold text-[#0F172A]">BIÊN LAI THU PHÍ ĐIỆN TỬ</div>
+            <div class="text-[11px] text-[#64748B]">Ban Quản Lý Chung Cư BlueMoon</div>
+          </div>
+        </div>
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#ECFDF5] text-[#059669]">ĐÃ THU TIỀN</span>
+      </div>
+
+      <div class="py-4 space-y-2.5 text-xs receipt-dashed">
+        <div class="flex justify-between">
+          <span class="text-[#64748B]">Mã biên lai:</span>
+          <span id="rcpt-code" class="font-semibold text-[#0F172A] tabular-nums">BL-20261208-094</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-[#64748B]">Ngày thanh toán:</span>
+          <span id="rcpt-date" class="text-[#0F172A] tabular-nums">08/12/2026 22:53</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-[#64748B]">Căn hộ:</span>
+          <span id="rcpt-apt" class="font-semibold text-[#0F172A]">A101</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-[#64748B]">Người nộp tiền:</span>
+          <span id="rcpt-payer" class="text-[#0F172A]">Lê Hoàng Nam</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-[#64748B]">Khoản thu:</span>
+          <span id="rcpt-fee" class="font-medium text-[#0F172A]">Phí quản lý chung cư (12/2026)</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-[#64748B]">Phương thức:</span>
+          <span id="rcpt-method" class="font-medium text-[#0F172A]">TIỀN MẶT (CASH)</span>
+        </div>
+        <div id="rcpt-bank-row" class="hidden flex justify-between">
+          <span class="text-[#64748B]">Mã GD Ngân hàng:</span>
+          <span id="rcpt-bank-ref" class="font-medium text-[#0F172A] tabular-nums">—</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-[#64748B]">Người xác nhận:</span>
+          <span class="text-[#0F172A]">Nguyễn Minh Quân (root_admin)</span>
+        </div>
+      </div>
+
+      <div class="py-4 flex items-center justify-between">
+        <span class="text-xs font-medium text-[#64748B]">Tổng số tiền thực nhận:</span>
+        <span id="rcpt-amount" class="text-xl font-bold text-[#0D9488] tabular-nums">598.500 ₫</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 pt-2">
+        <button onclick="closeModal('modal-receipt')" class="h-10 bg-white border border-[#E2E8F0] hover:bg-slate-50 text-xs font-medium text-[#0F172A] rounded-[8px] transition">
+          Đóng cửa sổ
+        </button>
+        <button onclick="window.print()" class="h-10 bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-medium rounded-[8px] flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+          <span>In biên lai / Xuất PDF</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: DESIGNATE SUCCESSOR (UC08) -->
+  <div id="modal-successor" class="hidden fixed inset-0 z-50 bg-[#0F172A]/40 flex items-center justify-center p-4">
+    <div class="w-full max-w-[440px] bg-white border border-[#E2E8F0] rounded-[12px] p-6 space-y-4 animate-fade-in">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-[#0F172A]">Chỉ định Admin kế nhiệm (UC08)</h3>
+        <button onclick="closeModal('modal-successor')" class="text-[#94A3B8] hover:text-[#0F172A]"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <p class="text-xs text-[#64748B]">Chỉ các tài khoản vai trò <code class="text-[#0F172A]">ADMIN</code> đang ở trạng thái <code class="text-[#059669]">ACTIVE</code> mới đủ điều kiện chỉ định kế nhiệm.</p>
+      
+      <div class="space-y-2.5">
+        <label class="flex items-center justify-between p-3 rounded-[8px] border border-[#0D9488] bg-[#F0FDFA] cursor-pointer">
+          <div class="flex items-center gap-3">
+            <input type="radio" name="successor_choice" value="Trần Thu Hà|admin02|0912 345 678|TH" checked class="accent-[#0D9488]" />
+            <div>
+              <div class="text-sm font-semibold text-[#0F172A]">Trần Thu Hà (admin02)</div>
+              <div class="text-xs text-[#64748B]">SĐT: 0912 345 678</div>
+            </div>
+          </div>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#ECFDF5] text-[#059669]">ACTIVE</span>
+        </label>
+
+        <label class="flex items-center justify-between p-3 rounded-[8px] border border-[#E2E8F0] hover:bg-slate-50 cursor-pointer">
+          <div class="flex items-center gap-3">
+            <input type="radio" name="successor_choice" value="Vũ Quốc Bảo|admin03|0988 776 554|QB" class="accent-[#0D9488]" />
+            <div>
+              <div class="text-sm font-semibold text-[#0F172A]">Vũ Quốc Bảo (admin03)</div>
+              <div class="text-xs text-[#64748B]">SĐT: 0988 776 554</div>
+            </div>
+          </div>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#ECFDF5] text-[#059669]">ACTIVE</span>
+        </label>
+      </div>
+
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button onclick="closeModal('modal-successor')" class="h-9 px-4 bg-white border border-[#E2E8F0] text-xs font-medium rounded-[8px]">Hủy</button>
+        <button onclick="saveSuccessor()" class="h-9 px-4 bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-medium rounded-[8px]">Xác nhận chỉ định</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: SEND INSPECTION REPORT (UC09) -->
+  <div id="modal-report-check" class="hidden fixed inset-0 z-50 bg-[#0F172A]/40 flex items-center justify-center p-4">
+    <div class="w-full max-w-[440px] bg-white border border-[#E2E8F0] rounded-[12px] p-6 space-y-4 animate-fade-in">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-[#0F172A]">Gửi báo cáo kiểm tra RootAdmin (UC09)</h3>
+        <button onclick="closeModal('modal-report-check')" class="text-[#94A3B8] hover:text-[#0F172A]"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-[#0F172A] mb-1.5">Nội dung báo cáo xác minh hoạt động</label>
+        <textarea id="report-content-input" rows="3" class="w-full p-3 text-sm border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:border-[#0D9488]">Kiểm tra định kỳ trạng thái vận hành hệ thống thu phí tháng 12/2026. Đề nghị RootAdmin xác nhận hoạt động.</textarea>
+      </div>
+      <div class="flex justify-end gap-2.5">
+        <button onclick="closeModal('modal-report-check')" class="h-9 px-4 bg-white border border-[#E2E8F0] text-xs font-medium rounded-[8px]">Hủy</button>
+        <button onclick="submitInspectionReport()" class="h-9 px-4 bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-medium rounded-[8px]">Gửi báo cáo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: ADD APARTMENT (UC12) -->
+  <div id="modal-add-apartment" class="hidden fixed inset-0 z-50 bg-[#0F172A]/40 flex items-center justify-center p-4">
+    <div class="w-full max-w-[460px] bg-white border border-[#E2E8F0] rounded-[12px] p-6 space-y-4 animate-fade-in">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-[#0F172A]">Thêm căn hộ mới (UC12)</h3>
+        <button onclick="closeModal('modal-add-apartment')" class="text-[#94A3B8] hover:text-[#0F172A]"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form onsubmit="handleAddApartment(event)" class="space-y-3.5">
+        
+<!-- Mã căn hộ và Tên căn hộ -->
+<div class="grid grid-cols-2 gap-3">
+  <div>
+    <label class="block text-xs font-medium text-[#0F172A] mb-1">
+      Mã căn hộ *
+    </label>
+    <input id="new-apt-code" type="text" required
+      placeholder="VD: C402"
+      class="w-full h-9 px-3 text-sm border border-[#E2E8F0] rounded-lg" />
+  </div>
+  <div>
+    <label class="block text-xs font-medium text-[#0F172A] mb-1">
+      Tên căn hộ
+    </label>
+    <input id="new-apt-name" type="text"
+      placeholder="VD: Căn hộ C402"
+      class="w-full h-9 px-3 text-sm border border-[#E2E8F0] rounded-lg" />
+  </div>
+</div>
+
+<!-- Tầng và Diện tích -->
+<div class="grid grid-cols-2 gap-3">
+  <div>
+    <label class="block text-xs font-medium text-[#0F172A] mb-1">
+      Tầng *
+    </label>
+    <input id="new-apt-floor" type="number" min="1" required
+      placeholder="Nhập tầng"
+      class="w-full h-9 px-3 text-sm border border-[#E2E8F0] rounded-lg" />
+  </div>
+  <div>
+    <label class="block text-xs font-medium text-[#0F172A] mb-1">
+      Diện tích (m²) *
+    </label>
+    <input id="new-apt-area" type="number" min="0.1" step="0.1" required
+      placeholder="VD: 92"
+      class="w-full h-9 px-3 text-sm border border-[#E2E8F0] rounded-lg" />
+  </div>
+</div>
+
+<!-- Loại căn hộ và Trạng thái -->
+<div class="grid grid-cols-2 gap-3">
+  <div>
+    <label class="block text-xs font-medium text-[#0F172A] mb-1">
+      Loại căn hộ *
+    </label>
+    <select id="new-apt-type" required
+      class="w-full h-9 px-3 text-sm border border-[#E2E8F0] rounded-lg">
+      <option value="">Chọn loại căn hộ</option>
+      <option value="2 Phòng ngủ">2 Phòng ngủ</option>
+      <option value="3 Phòng ngủ">3 Phòng ngủ</option>
+      <option value="Penthouse">Penthouse</option>
+    </select>
+  </div>
+  <div>
+    <label class="block text-xs font-medium text-[#0F172A] mb-1">
+      Trạng thái *
+    </label>
+    <select id="new-apt-status" required
+      class="w-full h-9 px-3 text-sm border border-[#E2E8F0] rounded-lg">
+      <option value="NOT_IN_USE">NOT_IN_USE</option>
+      <option value="IN_USE">IN_USE</option>
+    </select>
+  </div>
+</div>
+<!-- Chủ sở hữu -->
+<div>
+  <label class="block text-xs font-medium text-[#0F172A] mb-1">
+    Chủ sở hữu
+  </label>
+  <input id="new-apt-owner" type="text"
+    placeholder="Nhập tên chủ sở hữu"
+    class="w-full h-9 px-3 text-sm border border-[#E2E8F0] rounded-lg" />
+</div>
+<!-- Số cư dân -->
+<div>
+  <label class="block text-xs font-medium text-[#0F172A] mb-1">
+    Số cư dân
+  </label>
+  <input id="new-apt-residents" type="number"
+    min="0" step="1" required value="0"
+    placeholder="Nhập số cư dân"
+    class="w-full h-9 px-3 text-sm border border-[#E2E8F0] rounded-lg" />
+</div>
+<!-- Nút Hủy và Lưu -->
+<div class="flex justify-end gap-2.5 pt-2">
+  <button type="button"
+    onclick="closeModal('modal-add-apartment')"
+    class="h-9 px-4 bg-white border border-[#E2E8F0] text-xs font-medium rounded-lg">
+    Hủy
+  </button>
+  <button type="button" onclick="handleAddApartment(event)"
+    class="h-9 px-4 bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-medium rounded-lg cursor-pointer">
+    Lưu căn hộ
+  </button>
+</div>
+
+
+      </form>
+    </div>
+  </div>
+
+<!-- Modal chỉnh sửa căn hộ UC13 -->
+<div id="modal-edit-apartment"
+  class="hidden fixed inset-0 z-50 bg-[#0F172A]/40 flex items-center justify-center p-4">
+
+  <div class="w-full max-w-[460px] bg-white border border-[#E2E8F0] rounded-[12px] p-6 space-y-4">
+
+    <div class="flex items-center justify-between">
+      <h3 class="text-base font-semibold text-[#0F172A]">
+        Chỉnh sửa căn hộ (UC13)
+      </h3>
+      <button type="button"
+        onclick="closeModal('modal-edit-apartment')"
+        class="text-[#94A3B8] hover:text-[#0F172A]">
+        ✕
+      </button>
+    </div>
+
+    <form onsubmit="handleEditApartment(event)" class="space-y-3.5">
+
+      <input type="hidden" id="edit-apt-original-code" />
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium mb-1">Mã căn hộ *</label>
+          <input id="edit-apt-code" type="text" required
+            class="w-full h-9 px-3 text-sm border rounded-lg" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Tên căn hộ</label>
+          <input id="edit-apt-name" type="text"
+            class="w-full h-9 px-3 text-sm border rounded-lg" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium mb-1">Tầng *</label>
+          <input id="edit-apt-floor" type="number" min="1" required
+            class="w-full h-9 px-3 text-sm border rounded-lg" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Diện tích (m²) *</label>
+          <input id="edit-apt-area" type="number" min="0.1" step="0.1" required
+            class="w-full h-9 px-3 text-sm border rounded-lg" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium mb-1">Loại căn hộ *</label>
+          <select id="edit-apt-type" required
+            class="w-full h-9 px-3 text-sm border rounded-lg">
+            <option value="2 Phòng ngủ">2 Phòng ngủ</option>
+            <option value="3 Phòng ngủ">3 Phòng ngủ</option>
+            <option value="Penthouse">Penthouse</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Trạng thái *</label>
+          <select id="edit-apt-status" required
+            class="w-full h-9 px-3 text-sm border rounded-lg">
+            <option value="NOT_IN_USE">NOT_IN_USE</option>
+            <option value="IN_USE">IN_USE</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium mb-1">Chủ sở hữu</label>
+        <input id="edit-apt-owner" type="text"
+          class="w-full h-9 px-3 text-sm border rounded-lg" />
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium mb-1">Số cư dân</label>
+        <input id="edit-apt-residents" type="number" min="0" step="1" required
+          class="w-full h-9 px-3 text-sm border rounded-lg" />
+      </div>
+
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button type="button"
+          onclick="closeModal('modal-edit-apartment')"
+          class="h-9 px-4 border border-[#E2E8F0] text-xs rounded-lg">
+          Hủy
+        </button>
+        <button type="submit"
+          class="h-9 px-4 bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs rounded-lg">
+          Lưu thay đổi
+        </button>
+      </div>
+
+    </form>
+  </div>
+</div>
+
+
+  <!-- MODAL 5: PERSONAL PROFILE (UC03) -->
+  <div id="modal-profile" class="hidden fixed inset-0 z-50 bg-[#0F172A]/40 flex items-center justify-center p-4">
+    <div class="w-full max-w-[460px] bg-white border border-[#E2E8F0] rounded-[12px] p-6 space-y-4 animate-fade-in">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-[#0F172A]">Thông tin cá nhân (UC03)</h3>
+        <button onclick="closeModal('modal-profile')" class="text-[#94A3B8] hover:text-[#0F172A]"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="grid grid-cols-2 gap-3 text-xs">
+        <div>
+          <label class="text-[#64748B] block mb-1">Mã tài khoản (Chỉ đọc)</label>
+          <input type="text" readonly value="USR-0001" class="w-full h-9 px-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-[8px] text-[#64748B]" />
+        </div>
+        <div>
+          <label class="text-[#64748B] block mb-1">Username (Chỉ đọc)</label>
+          <input type="text" readonly value="root_admin" class="w-full h-9 px-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-[8px] text-[#64748B]" />
+        </div>
+        <div class="col-span-2">
+          <label class="text-[#0F172A] font-medium block mb-1">Họ và tên</label>
+          <input type="text" value="Nguyễn Minh Quân" class="w-full h-9 px-3 bg-white border border-[#E2E8F0] rounded-[8px] focus:border-[#0D9488] focus:outline-none" />
+        </div>
+        <div>
+          <label class="text-[#0F172A] font-medium block mb-1">Email</label>
+          <input type="email" value="quan.nm@bluemoon.vn" class="w-full h-9 px-3 bg-white border border-[#E2E8F0] rounded-[8px] focus:border-[#0D9488] focus:outline-none" />
+        </div>
+        <div>
+          <label class="text-[#0F172A] font-medium block mb-1">Số điện thoại</label>
+          <input type="text" value="0904 112 233" class="w-full h-9 px-3 bg-white border border-[#E2E8F0] rounded-[8px] focus:border-[#0D9488] focus:outline-none" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button onclick="closeModal('modal-profile')" class="h-9 px-4 bg-white border border-[#E2E8F0] text-xs font-medium rounded-[8px]">Đóng</button>
+        <button onclick="closeModal('modal-profile'); showToast('Đã cập nhật thông tin cá nhân!', 'success')" class="h-9 px-4 bg-[#0D9488] text-white text-xs font-medium rounded-[8px]">Lưu thay đổi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 6: CHANGE PASSWORD (UC04) -->
+  <div id="modal-password" class="hidden fixed inset-0 z-50 bg-[#0F172A]/40 flex items-center justify-center p-4">
+    <div class="w-full max-w-[420px] bg-white border border-[#E2E8F0] rounded-[12px] p-6 space-y-4 animate-fade-in">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-[#0F172A]">Đổi mật khẩu (UC04)</h3>
+        <button onclick="closeModal('modal-password')" class="text-[#94A3B8] hover:text-[#0F172A]"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="font-medium block mb-1">Mật khẩu hiện tại</label>
+          <input type="password" placeholder="••••••••" class="w-full h-9 px-3 border border-[#E2E8F0] rounded-[8px]" />
+        </div>
+        <div>
+          <label class="font-medium block mb-1">Mật khẩu mới</label>
+          <input type="password" placeholder="Tối thiểu 8 ký tự..." class="w-full h-9 px-3 border border-[#E2E8F0] rounded-[8px]" />
+        </div>
+        <div>
+          <label class="font-medium block mb-1">Xác nhận mật khẩu mới</label>
+          <input type="password" placeholder="Nhập lại mật khẩu mới..." class="w-full h-9 px-3 border border-[#E2E8F0] rounded-[8px]" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button onclick="closeModal('modal-password')" class="h-9 px-4 bg-white border border-[#E2E8F0] text-xs font-medium rounded-[8px]">Hủy</button>
+        <button onclick="closeModal('modal-password'); showToast('Đổi mật khẩu thành công!', 'success')" class="h-9 px-4 bg-[#0D9488] text-white text-xs font-medium rounded-[8px]">Xác nhận</button>
+      </div>
+    </div>
+  </div>
+
+
+<!-- ===================================================================== -->
+<!-- JAVASCRIPT STATE & INTERACTIVITY                                      -->
+<!-- ===================================================================== -->
+
+  
+
+
+
+</body>
+</html>
