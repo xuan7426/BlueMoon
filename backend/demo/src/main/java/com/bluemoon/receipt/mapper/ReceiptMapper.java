@@ -8,12 +8,14 @@ public final class ReceiptMapper {
     private ReceiptMapper() {}
 
     public static ReceiptResponse toResponse(Receipt receipt, Payment payment) {
+        var receivable = payment.getReceivable();
         return new ReceiptResponse(payment.getId(), receipt.getCode(), payment.getCode(),
-                payment.getReceivable().getApartment().getCode(),
-                payment.getReceivable().getFeeType().getName(),
-                payment.getReceivable().getFeePeriod().getName(), receipt.getAmount(),
-                payment.getPaymentDate(), payment.getMethod().name(),
+                receivable == null || receivable.getApartment() == null ? null : receivable.getApartment().getCode(),
+                receivable == null || receivable.getFeeType() == null ? "Khoản thu không xác định" : receivable.getFeeType().getName(),
+                receivable == null || receivable.getFeePeriod() == null ? "Kỳ thu không xác định" : receivable.getFeePeriod().getName(),
+                receipt.getAmount(), payment.getPaymentDate(),
+                payment.getMethod() == null ? null : payment.getMethod().name(),
                 payment.getRecordedBy() == null ? null : payment.getRecordedBy().getUsername(),
-                receipt.getStatus());
+                receipt.getStatus(), receipt.getPayerName(), payment.getBankTransactionRef(), receipt.getNote());
     }
 }

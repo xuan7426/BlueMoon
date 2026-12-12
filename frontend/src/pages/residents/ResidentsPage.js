@@ -80,7 +80,11 @@ export default function ResidentsPage() {
   const loadApartments = useCallback(async () => {
     try {
       const res = await apartmentService.listApartments({ page: 0, size: 200 });
-      setApartments(res.content || []);
+
+      const pageData = res?.data || res; // thêm code
+
+      //setApartments(res.content || []);
+      setApartments(Array.isArray(pageData?.content) ? pageData.content : []); // thêm code
     } catch {
       // Ignore secondary filter dropdown errors
     }
@@ -97,7 +101,15 @@ export default function ResidentsPage() {
         page,
         size: PAGE_SIZE,
       });
-      setData(res);
+
+      // thêm code
+      const pageData = res?.data || res;
+      if(!pageData || !Array.isArray(pageData.content))
+      {
+        throw new Error('Dữ liệu danh sách cư dân không đúng định dạng.');
+      }
+      // hết thêm code
+      setData(pageData); // res -> pageData
     } catch (err) {
       setError(err.message || 'Không thể tải danh sách cư dân.');
     } finally {
@@ -145,21 +157,37 @@ export default function ResidentsPage() {
     setFormOpen(true);
   };
 
-  const openEditModal = (resident) => {
-    setEditingResident(resident);
-    setForm({
-      fullName: resident.fullName || '',
-      dob: resident.dob || '',
-      gender: resident.gender || 'Nam',
-      cccd: resident.cccd || '',
-      phone: resident.phone || '',
-      address: resident.address || '',
-      apartmentCode: resident.apartmentCode || '',
-      relationship: resident.relationship || 'Thành viên',
-      isOwner: Boolean(resident.isOwner || resident.relationship === 'Chủ hộ'),
-      status: resident.status || 'THUONG_TRU',
-    });
-    setFormOpen(true);
+  const openEditModal = async (resident) => {
+    try {
+      // Danh sách chỉ trả CCCD đã che; tải detail để lấy nationalId đầy đủ và currentResidence.
+      const response = await residentService.getResidentDetail(resident.id);
+      const detail = response?.data || response;
+      const currentResidence = detail.currentResidence || null;
+      const gender = detail.gender === 'MALE' ? 'Nam' : detail.gender === 'FEMALE' ? 'Nữ' : 'Khác';
+
+      setEditingResident({
+        ...detail,
+        apartmentId: currentResidence?.apartmentId ?? null,
+        apartmentCode: currentResidence?.apartmentCode || '',
+        relationship: currentResidence?.relationToHead || 'Thành viên',
+        isOwner: Boolean(currentResidence?.headOfHousehold),
+      });
+      setForm({
+        fullName: detail.fullName || '',
+        dob: detail.dateOfBirth || '',
+        gender,
+        cccd: detail.nationalId || '',
+        phone: detail.phone || '',
+        address: detail.contactAddress || '',
+        apartmentCode: currentResidence?.apartmentCode || '',
+        relationship: currentResidence?.relationToHead || 'Thành viên',
+        isOwner: Boolean(currentResidence?.headOfHousehold),
+        status: detail.status || 'THUONG_TRU',
+      });
+      setFormOpen(true);
+    } catch (err) {
+      showToast(err.message || 'Không thể tải thông tin cư dân để cập nhật.', 'error');
+    }
   };
 
   const openDetailModal = async (resident) => {
@@ -198,10 +226,74 @@ export default function ResidentsPage() {
     setSubmitting(true);
     try {
       if (editingResident) {
-        await residentService.updateResident(editingResident.id, form);
+        // Backend chỉ cho PUT cập nhật thông tin cá nhân; liên kết căn hộ/chủ hộ
+        // là nghiệp vụ riêng và không thể thay đổi bằng UpdateResidentRequest.
+        if (form.apartmentCode !== (editingResident.apartmentCode || '')) {
+          throw new Error('Không thể đổi căn hộ trực tiếp tại màn hình này. Hãy sử dụng chức năng biến động nhân khẩu để ghi nhận chuyển căn hộ.');
+        }
+
+        const wasHead = Boolean(editingResident.isOwner);
+        const wantsHead = Boolean(form.isOwner || form.relationship === 'Chủ hộ');
+        const oldRelationship = editingResident.relationship || 'Thành viên';
+        if (form.relationship !== oldRelationship && !wantsHead) {
+          throw new Error('Backend hiện chưa có API cập nhật quan hệ thành viên. Bạn chưa thể thay đổi trường quan hệ này tại đây.');
+        }
+        if (wasHead && !wantsHead) {
+          throw new Error('Không thể bỏ trạng thái chủ hộ trực tiếp. Hãy đổi chủ hộ cho cư dân khác trước.');
+        }
+
+        const updatePayload = {
+          fullName: form.fullName.trim(),
+          dateOfBirth: form.dob || null,
+          gender:
+            form.gender === 'Nam'
+              ? 'MALE'
+              : form.gender === 'Nữ'
+                ? 'FEMALE'
+                : 'OTHER',
+          nationalId: form.cccd.trim() || null,
+          phone: form.phone.trim() || null,
+          email: editingResident.email || null,
+          contactAddress: form.address.trim() || null,
+        };
+
+        await residentService.updateResident(editingResident.id, updatePayload);
+        if (wantsHead && !wasHead) {
+          await residentService.setHouseholdHead(editingResident.id);
+        }
         showToast(`Đã cập nhật thông tin cư dân ${form.fullName}.`);
       } else {
-        await residentService.createResident(form);
+        // Map dữ liệu form của UI sang đúng CreateResidentRequest của Backend.
+        // Backend nhận apartmentId (Long), không nhận apartmentCode (String).
+        const selectedApartment = apartments.find(
+          (apartment) => apartment.code === form.apartmentCode
+        );
+
+        if (!selectedApartment?.id) {
+          throw new Error('Không tìm thấy mã căn hộ đã chọn. Vui lòng tải lại danh sách căn hộ.');
+        }
+
+        const createPayload = {
+          fullName: form.fullName.trim(),
+          dateOfBirth: form.dob || null,
+          gender:
+            form.gender === 'Nam'
+              ? 'MALE'
+              : form.gender === 'Nữ'
+                ? 'FEMALE'
+                : 'OTHER',
+          nationalId: form.cccd.trim() || null,
+          phone: form.phone.trim() || null,
+          contactAddress: form.address.trim() || null,
+          apartment: {
+            apartmentId: Number(selectedApartment.id),
+            relationToHead: form.isOwner ? 'Chủ hộ' : form.relationship,
+            headOfHousehold: Boolean(form.isOwner || form.relationship === 'Chủ hộ'),
+            startDate: null,
+          },
+        };
+
+        await residentService.createResident(createPayload);
         showToast(`Đã thêm cư dân ${form.fullName} vào căn hộ ${form.apartmentCode}.`);
       }
       setFormOpen(false);
@@ -302,7 +394,8 @@ export default function ResidentsPage() {
       <StateContainer
         loading={loading}
         error={error}
-        isEmpty={data.content.length === 0}
+        //isEmpty={data.content.length === 0}
+        isEmpty={!loading && (data.content?.length || 0) === 0}
         emptyTitle="Không tìm thấy cư dân phù hợp"
         emptyDescription="Thử thay đổi từ khóa tìm kiếm, căn hộ hoặc thêm cư dân mới vào hệ thống."
         onRetry={fetchResidents}

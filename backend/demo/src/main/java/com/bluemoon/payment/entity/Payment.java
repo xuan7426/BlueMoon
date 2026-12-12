@@ -48,6 +48,12 @@ public class Payment {
     @JoinColumn(name = "admin_id", nullable = false)
     private AdminUser recordedBy;
 
+    @Column(name = "ma_tham_chieu", length = 100)
+    private String bankTransactionRef;
+
+    @Transient
+    private String payerName;
+
     @Column(name = "ghi_chu", columnDefinition = "TEXT")
     private String note;
 
@@ -77,6 +83,10 @@ public class Payment {
     public void setStatus(PaymentStatus value) { this.status = value; }
     public AdminUser getRecordedBy() { return recordedBy; }
     public void setRecordedBy(AdminUser value) { this.recordedBy = value; }
+    public String getBankTransactionRef() { return bankTransactionRef; }
+    public void setBankTransactionRef(String value) { this.bankTransactionRef = value; }
+    public String getPayerName() { return payerName; }
+    public void setPayerName(String value) { this.payerName = value; }
     public String getNote() { return note; }
     public void setNote(String value) { this.note = value; }
     public OffsetDateTime getCreatedAt() { return createdAt == null ? null : createdAt.atOffset(ZoneOffset.UTC); }

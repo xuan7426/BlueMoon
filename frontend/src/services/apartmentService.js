@@ -1,280 +1,288 @@
 import { ApiError, buildQueryString, isMockMode, paginateList, request } from './apiClient';
 import { getMockDb, saveMockDb } from './mockDatabase';
 
-const delay = (ms = 200) => new Promise((r) => setTimeout(r, ms));
+const delay = (ms = 200) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const findApartment = (db, apartmentIdOrCode) =>
   (db.apartments || []).find(
-    (a) =>
-      String(a.id) === String(apartmentIdOrCode) ||
-      a.code.toLowerCase() === String(apartmentIdOrCode).toLowerCase()
+    (apartment) =>
+      String(apartment.id) === String(apartmentIdOrCode) ||
+      String(apartment.code).toLowerCase() === String(apartmentIdOrCode).toLowerCase()
   );
 
+// Backend dùng ApiResponse<T>: { success, message, data, errors }.
+const unwrapResponse = (response) => {
+  if (response && typeof response === 'object' && 'success' in response && 'data' in response) {
+    if (!response.success) {
+      throw new ApiError(400, response.message || 'Yêu cầu không thành công.', response.errors);
+    }
+    return response.data;
+  }
+  return response;
+};
+
+const normalizeStatus = (status) => {
+  if (status === 'IN_USE') return 'ACTIVE';
+  if (status === 'NOT_IN_USE') return 'INACTIVE';
+  return status;
+};
+
+const normalizeApartment = (apartment = {}) => ({
+  ...apartment,
+  name: apartment.unitNumber || apartment.name || `Căn hộ ${apartment.code || ''}`,
+  unitNumber: apartment.unitNumber || apartment.name || '',
+  ownerName: apartment.head?.fullName || apartment.ownerName || '—',
+  residentCount: apartment.memberCount ?? apartment.residentCount ?? 0,
+  status: normalizeStatus(apartment.status),
+});
+
+const normalizeDetail = (response) => {
+  const data = unwrapResponse(response) || {};
+
+  // Cấu trúc backend hiện tại là ApartmentDetailResponse dạng phẳng.
+  if ('unitNumber' in data || 'memberCount' in data || 'members' in data) {
+    const members = (data.members || []).map((member) => ({
+      id: member.residentId,
+      fullName: member.fullName,
+      relationship: member.relationToHead || '—',
+      isOwner: Boolean(member.headOfHousehold),
+      status: 'CURRENT',
+      since: member.since,
+    }));
+    const head = members.find((member) => member.isOwner);
+    return {
+      apartment: {
+        ...normalizeApartment(data),
+        ownerName: head?.fullName || '—',
+        residentCount: data.memberCount ?? members.length,
+      },
+      residents: members,
+      // API căn hộ hiện chưa trả về phương tiện và dữ liệu tài chính.
+      vehicles: [],
+      finance: {
+        totalDue: 0,
+        totalPaid: 0,
+        totalRemaining: 0,
+        fees: [],
+        paymentHistory: [],
+        unavailable: true,
+      },
+    };
+  }
+
+  // Giữ tương thích với dữ liệu mock cũ.
+  return {
+    ...data,
+    apartment: normalizeApartment(data.apartment || {}),
+    residents: data.residents || [],
+    vehicles: data.vehicles || [],
+    finance: data.finance || {
+      totalDue: 0,
+      totalPaid: 0,
+      totalRemaining: 0,
+      fees: [],
+      paymentHistory: [],
+    },
+  };
+};
+
 export const apartmentService = {
-  // UC15: GET /apartments
   async listApartments(params = {}) {
     if (!isMockMode()) {
-      return request(`/apartments${buildQueryString(params)}`);
+      const response = unwrapResponse(await request(`/apartments${buildQueryString(params)}`));
+      if (!response || !Array.isArray(response.content)) {
+        throw new ApiError(502, 'Dữ liệu danh sách căn hộ từ máy chủ không đúng định dạng.');
+      }
+      return {
+        ...response,
+        content: response.content.map(normalizeApartment),
+      };
     }
+
     await delay();
     const db = getMockDb();
-    const q = (params.keyword || '').trim().toLowerCase();
+    const keyword = (params.keyword || '').trim().toLowerCase();
     const floor = params.floor ? Number(params.floor) : null;
     const type = params.type || '';
-    const status = params.status || '';
+    const status = normalizeStatus(params.status || '');
 
-    const enriched = (db.apartments || []).map((apt) => {
-      const aptResidents = (db.residents || []).filter(
-        (r) => r.apartmentCode === apt.code && r.status !== 'CHUYEN_DI'
+    const enriched = (db.apartments || []).map((apartment) => {
+      const apartmentResidents = (db.residents || []).filter(
+        (resident) => resident.apartmentCode === apartment.code && resident.status !== 'CHUYEN_DI'
       );
-      const owner = aptResidents.find((r) => r.isOwner || r.relationship === 'Chủ hộ');
-      return {
-        ...apt,
-        ownerName: owner ? owner.fullName : apt.ownerName || '—',
-        residentCount: aptResidents.length,
-      };
+      const owner = apartmentResidents.find(
+        (resident) => resident.isOwner || resident.relationship === 'Chủ hộ'
+      );
+      return normalizeApartment({
+        ...apartment,
+        ownerName: owner?.fullName || apartment.ownerName || '—',
+        residentCount: apartmentResidents.length,
+      });
     });
 
-    const filtered = enriched.filter((a) => {
-      const mQ =
-        !q ||
-        a.code.toLowerCase().includes(q) ||
-        (a.name || '').toLowerCase().includes(q) ||
-        (a.ownerName || '').toLowerCase().includes(q);
-      const mFloor = !floor || a.floor === floor;
-      const mType = !type || a.type === type;
-      const mStatus = !status || a.status === status;
-      return mQ && mFloor && mType && mStatus;
+    const filtered = enriched.filter((apartment) => {
+      const matchesKeyword =
+        !keyword ||
+        apartment.code.toLowerCase().includes(keyword) ||
+        apartment.name.toLowerCase().includes(keyword) ||
+        apartment.ownerName.toLowerCase().includes(keyword);
+      return (
+        matchesKeyword &&
+        (!floor || apartment.floor === floor) &&
+        (!type || apartment.type === type) &&
+        (!status || apartment.status === status)
+      );
     });
 
-    return paginateList(filtered, params.page || 0, params.size || 5);
+    return paginateList(filtered, params.page || 0, params.size || 10);
   },
 
-  // UC12: POST /apartments
   async createApartment(payload) {
     if (!isMockMode()) {
-      return request('/apartments', {
+      return unwrapResponse(await request('/apartments', {
         method: 'POST',
         body: JSON.stringify(payload),
-      });
+      }));
     }
+
     await delay();
     const db = getMockDb();
-    const codeNorm = (payload.code || '').trim().toUpperCase();
-    if (!codeNorm) throw new ApiError(400, 'Mã căn hộ là bắt buộc.');
-    if ((db.apartments || []).some((a) => a.code.toUpperCase() === codeNorm)) {
-      throw new ApiError(409, `Mã căn hộ "${codeNorm}" đã tồn tại trong hệ thống.`);
+    const code = (payload.code || '').trim().toUpperCase();
+    if (!code) throw new ApiError(400, 'Mã căn hộ là bắt buộc.');
+    if ((db.apartments || []).some((apartment) => apartment.code.toUpperCase() === code)) {
+      throw new ApiError(409, `Mã căn hộ "${code}" đã tồn tại trong hệ thống.`);
     }
     const floor = Number(payload.floor);
     const area = Number(payload.area);
-    if (!Number.isInteger(floor) || floor < 1) {
-      throw new ApiError(400, 'Tầng căn hộ phải là số nguyên dương.');
-    }
-    if (!area || area <= 0) {
-      throw new ApiError(400, 'Diện tích căn hộ phải lớn hơn 0.');
-    }
+    if (!Number.isInteger(floor) || floor < 0) throw new ApiError(400, 'Tầng căn hộ không hợp lệ.');
+    if (!area || area <= 0) throw new ApiError(400, 'Diện tích căn hộ phải lớn hơn 0.');
 
-    const nextId = Math.max(0, ...(db.apartments || []).map((a) => Number(a.id) || 0)) + 1;
-    const newApt = {
-      id: nextId,
-      code: codeNorm,
-      name: (payload.name || '').trim() || `Căn hộ ${codeNorm}`,
+    const id = Math.max(0, ...(db.apartments || []).map((apartment) => Number(apartment.id) || 0)) + 1;
+    const apartment = {
+      id,
+      code,
+      name: (payload.unitNumber || '').trim() || `Căn hộ ${code}`,
       floor,
       area,
       type: payload.type,
       ownerName: '—',
-      status: payload.status || 'NOT_IN_USE',
+      residentCount: 0,
+      status: normalizeStatus(payload.status || 'ACTIVE'),
     };
-
-    db.apartments.unshift(newApt);
+    db.apartments.unshift(apartment);
     saveMockDb(db);
-    return { ...newApt, residentCount: 0 };
+    return apartment;
   },
 
-  // UC13: GET /apartments/{apartmentId}
   async getApartmentById(apartmentId) {
     if (!isMockMode()) {
-      return request(`/apartments/${apartmentId}`);
+      return normalizeApartment(unwrapResponse(await request(`/apartments/${apartmentId}`)));
     }
     await delay(140);
-    const db = getMockDb();
-    const apt = findApartment(db, apartmentId);
-    if (!apt) throw new ApiError(404, 'Không tìm thấy căn hộ.');
-    return { ...apt };
+    const apartment = findApartment(getMockDb(), apartmentId);
+    if (!apartment) throw new ApiError(404, 'Không tìm thấy căn hộ.');
+    return normalizeApartment(apartment);
   },
 
-  // UC13: PATCH /apartments/{apartmentId}
   async updateApartment(apartmentId, payload) {
     if (!isMockMode()) {
-      return request(`/apartments/${apartmentId}`, {
-        method: 'PATCH',
+      return unwrapResponse(await request(`/apartments/${apartmentId}`, {
+        method: 'PUT',
         body: JSON.stringify(payload),
-      });
+      }));
     }
+
     await delay();
     const db = getMockDb();
-    const idx = (db.apartments || []).findIndex((a) => String(a.id) === String(apartmentId));
-    if (idx === -1) throw new ApiError(404, 'Không tìm thấy căn hộ.');
+    const index = (db.apartments || []).findIndex((apartment) => String(apartment.id) === String(apartmentId));
+    if (index === -1) throw new ApiError(404, 'Không tìm thấy căn hộ.');
 
-    const current = db.apartments[idx];
-    const codeNorm = (payload.code || current.code).trim().toUpperCase();
-    if (db.apartments.some((a, i) => i !== idx && a.code.toUpperCase() === codeNorm)) {
-      throw new ApiError(409, `Mã căn hộ "${codeNorm}" đã tồn tại.`);
-    }
-
+    const current = db.apartments[index];
     const floor = Number(payload.floor ?? current.floor);
     const area = Number(payload.area ?? current.area);
-    if (!Number.isInteger(floor) || floor < 1) {
-      throw new ApiError(400, 'Tầng căn hộ phải là số nguyên dương.');
-    }
-    if (!area || area <= 0) {
-      throw new ApiError(400, 'Diện tích căn hộ phải lớn hơn 0.');
-    }
+    if (!Number.isInteger(floor) || floor < 0) throw new ApiError(400, 'Tầng căn hộ không hợp lệ.');
+    if (!area || area <= 0) throw new ApiError(400, 'Diện tích căn hộ phải lớn hơn 0.');
 
-    const updated = {
+    const updated = normalizeApartment({
       ...current,
       ...payload,
-      code: codeNorm,
-      name: (payload.name ?? current.name).trim() || `Căn hộ ${codeNorm}`,
+      name: (payload.unitNumber ?? current.unitNumber ?? current.name ?? '').trim(),
       floor,
       area,
-    };
-
-    db.apartments[idx] = updated;
+      status: normalizeStatus(payload.status ?? current.status),
+    });
+    db.apartments[index] = updated;
     saveMockDb(db);
     return updated;
   },
 
-  // UC14: DELETE /apartments/{apartmentId}
   async deleteApartment(apartmentId) {
     if (!isMockMode()) {
-      return request(`/apartments/${apartmentId}`, { method: 'DELETE' });
+      const response = await request(`/apartments/${apartmentId}`, { method: 'DELETE' });
+      const data = unwrapResponse(response);
+      return { ...(data || {}), message: response?.message || data?.message || 'Đã xử lý xóa căn hộ.' };
     }
+
     await delay();
     const db = getMockDb();
-    const idx = (db.apartments || []).findIndex((a) => String(a.id) === String(apartmentId));
-    if (idx === -1) throw new ApiError(404, 'Không tìm thấy căn hộ.');
-
-    const apt = db.apartments[idx];
+    const index = (db.apartments || []).findIndex((apartment) => String(apartment.id) === String(apartmentId));
+    if (index === -1) throw new ApiError(404, 'Không tìm thấy căn hộ.');
+    const apartment = db.apartments[index];
     const hasResidents = (db.residents || []).some(
-      (r) => r.apartmentCode === apt.code && r.status !== 'CHUYEN_DI'
+      (resident) => resident.apartmentCode === apartment.code && resident.status !== 'CHUYEN_DI'
     );
-    const hasVehicles = (db.vehicles || []).some(
-      (v) => v.apartmentCode === apt.code && v.status === 'ACTIVE'
-    );
-    const hasUnpaidDebt = [
-      ...(db.apartmentFees || []),
-      ...(db.parkingFees || []),
-      ...(db.serviceFees || []),
-    ].some((f) => f.apartmentCode === apt.code && Number(f.remainingAmount) > 0);
-
-    const reasons = [];
-    if (hasResidents) reasons.push('còn cư dân đang cư trú');
-    if (hasVehicles) reasons.push('còn phương tiện đang đăng ký');
-    if (hasUnpaidDebt) reasons.push('còn công nợ chưa thanh toán');
-
-    if (reasons.length > 0) {
-      throw new ApiError(
-        409,
-        `Không thể xóa căn hộ ${apt.code} vì hiện ${reasons.join(', ')}.`
-      );
-    }
+    if (hasResidents) throw new ApiError(409, 'Căn hộ vẫn còn cư dân đang cư trú.');
 
     const hasHistory =
-      (db.apartmentFees || []).some((f) => f.apartmentCode === apt.code) ||
-      (db.payments || []).some((p) => p.apartmentCode === apt.code);
+      [...(db.apartmentFees || []), ...(db.parkingFees || []), ...(db.serviceFees || [])]
+        .some((fee) => fee.apartmentCode === apartment.code) ||
+      (db.payments || []).some((payment) => payment.apartmentCode === apartment.code);
 
     if (hasHistory) {
-      db.apartments[idx] = { ...apt, status: 'NOT_IN_USE' };
+      db.apartments[index] = { ...apartment, status: 'INACTIVE' };
       saveMockDb(db);
-      return {
-        action: 'DEACTIVATED',
-        apartment: db.apartments[idx],
-        message: `Căn hộ ${apt.code} đã có lịch sử giao dịch nên được chuyển sang trạng thái NOT_IN_USE (không sử dụng).`,
-      };
+      return { message: `Căn hộ ${apartment.code} đã có dữ liệu liên quan nên được chuyển sang ngừng sử dụng.` };
     }
 
-    db.apartments.splice(idx, 1);
+    db.apartments.splice(index, 1);
     saveMockDb(db);
-    return {
-      action: 'DELETED',
-      message: `Đã xóa căn hộ ${apt.code} khỏi danh sách.`,
-    };
+    return { message: `Đã xóa căn hộ ${apartment.code}.` };
   },
 
-  // UC15: GET /apartments/{apartmentId}/detail
   async getApartmentDetail(apartmentId) {
     if (!isMockMode()) {
-      return request(`/apartments/${apartmentId}/detail`);
+      return normalizeDetail(await request(`/apartments/${apartmentId}`));
     }
+
     await delay(180);
     const db = getMockDb();
-    const apt = findApartment(db, apartmentId);
-    if (!apt) throw new ApiError(404, 'Không tìm thấy căn hộ.');
+    const apartment = findApartment(db, apartmentId);
+    if (!apartment) throw new ApiError(404, 'Không tìm thấy căn hộ.');
 
     const residents = (db.residents || []).filter(
-      (r) => r.apartmentCode === apt.code && r.status !== 'CHUYEN_DI'
+      (resident) => resident.apartmentCode === apartment.code && resident.status !== 'CHUYEN_DI'
     );
-    const owner = residents.find((r) => r.isOwner || r.relationship === 'Chủ hộ');
-    const vehicles = (db.vehicles || []).filter((v) => v.apartmentCode === apt.code);
-
-    const feeItems = [
-      ...(db.apartmentFees || [])
-        .filter((af) => af.apartmentCode === apt.code)
-        .map((af) => ({
-          id: af.id,
-          name: af.feeName,
-          period: af.periodName,
-          amountDue: af.amountDue,
-          amountPaid: af.amountPaid,
-          remainingAmount: af.remainingAmount,
-          status: af.status,
-        })),
-      ...(db.parkingFees || [])
-        .filter((pf) => pf.apartmentCode === apt.code)
-        .map((pf) => ({
-          id: pf.id,
-          name: `Phí gửi xe (${pf.licensePlate})`,
-          period: pf.period,
-          amountDue: pf.amountDue,
-          amountPaid: pf.amountPaid,
-          remainingAmount: pf.remainingAmount,
-          status: pf.status,
-        })),
-      ...(db.serviceFees || [])
-        .filter((sf) => sf.apartmentCode === apt.code)
-        .map((sf) => ({
-          id: sf.id,
-          name: `Phí dịch vụ: ${sf.serviceName}`,
-          period: sf.period,
-          amountDue: sf.amountDue,
-          amountPaid: sf.amountPaid,
-          remainingAmount: sf.remainingAmount,
-          status: sf.status,
-        })),
+    const owner = residents.find((resident) => resident.isOwner || resident.relationship === 'Chủ hộ');
+    const vehicles = (db.vehicles || []).filter((vehicle) => vehicle.apartmentCode === apartment.code);
+    const fees = [
+      ...(db.apartmentFees || []).filter((fee) => fee.apartmentCode === apartment.code),
+      ...(db.parkingFees || []).filter((fee) => fee.apartmentCode === apartment.code),
+      ...(db.serviceFees || []).filter((fee) => fee.apartmentCode === apartment.code),
     ];
-
-    const paymentHistory = (db.payments || []).filter((p) => p.apartmentCode === apt.code);
-
-    const totalDue = feeItems.reduce((s, f) => s + Number(f.amountDue || 0), 0);
-    const totalPaid = feeItems.reduce((s, f) => s + Number(f.amountPaid || 0), 0);
-    const totalRemaining = feeItems.reduce((s, f) => s + Number(f.remainingAmount || 0), 0);
+    const paymentHistory = (db.payments || []).filter((payment) => payment.apartmentCode === apartment.code);
+    const totalDue = fees.reduce((sum, fee) => sum + Number(fee.amountDue || 0), 0);
+    const totalPaid = fees.reduce((sum, fee) => sum + Number(fee.amountPaid || 0), 0);
+    const totalRemaining = fees.reduce((sum, fee) => sum + Number(fee.remainingAmount || 0), 0);
 
     return {
-      apartment: {
-        ...apt,
-        ownerName: owner ? owner.fullName : apt.ownerName || '—',
+      apartment: normalizeApartment({
+        ...apartment,
+        ownerName: owner?.fullName || apartment.ownerName || '—',
         residentCount: residents.length,
-      },
+      }),
       residents,
       vehicles,
-      finance: {
-        totalDue,
-        totalPaid,
-        totalRemaining,
-        fees: feeItems,
-        paymentHistory,
-      },
+      finance: { totalDue, totalPaid, totalRemaining, fees, paymentHistory },
     };
   },
 };

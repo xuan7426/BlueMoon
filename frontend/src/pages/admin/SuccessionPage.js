@@ -21,7 +21,7 @@ const formatRemaining = (ms) => {
 
 export default function SuccessionPage() {
   const { showToast, currentUser } = useApp();
-  const isRootAdmin = currentUser?.role === 'ROOT_ADMIN';
+  const isRootAdmin = currentUser?.role === 'ADMIN_ROOT';
 
   const [statusData, setStatusData] = useState(null);
   const [reports, setReports] = useState([]);
@@ -185,7 +185,7 @@ export default function SuccessionPage() {
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#F0FDFA] text-[#0D9488] border border-[#CCFBF1]">
-                      ROOT_ADMIN HIỆN TẠI
+                      ADMIN_ROOT HIỆN TẠI
                     </span>
                     <span
                       className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium ${statusData.heartbeatStatus === 'Quá hạn'
@@ -276,7 +276,7 @@ export default function SuccessionPage() {
                 )}
               </div>
 
-              {/* Right Card: Role-Filtered (ROOT_ADMIN sees Successor; ADMIN sees policy only!) */}
+              {/* Right Card: Role-Filtered (ADMIN_ROOT sees Successor; ADMIN sees policy only!) */}
               {isRootAdmin ? (
                 <div className="bg-white border border-[#E2E8F0] rounded-[12px] p-6 flex flex-col justify-between space-y-5">
                   <div>
@@ -521,7 +521,7 @@ export default function SuccessionPage() {
         )}
       </StateContainer>
 
-      {/* Modal Designate Successor (ROOT_ADMIN) */}
+      {/* Modal Designate Successor (ADMIN_ROOT) */}
       <Modal
         open={successorModalOpen}
         title="Chỉ định Admin kế nhiệm"

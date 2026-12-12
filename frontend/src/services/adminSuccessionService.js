@@ -3,6 +3,7 @@ import { formatAdminLabel, getStoredUser } from './authService';
 import { getMockDb, saveMockDb } from './mockDatabase';
 
 const delay = (ms = 200) => new Promise((r) => setTimeout(r, ms));
+const unwrap = (response) => response?.data ?? response;
 
 const sanitizeAccountForView = (u, successorId) => ({
   id: u.id,
@@ -21,8 +22,8 @@ const sanitizeAccountForView = (u, successorId) => ({
 
 const requireRootAdminMock = () => {
   const user = getStoredUser();
-  if (!user || user.role !== 'ROOT_ADMIN') {
-    throw new ApiError(403, 'Chỉ tài khoản ROOT_ADMIN mới có quyền thực hiện thao tác này.');
+  if (!user || user.role !== 'ADMIN_ROOT') {
+    throw new ApiError(403, 'Chỉ tài khoản ADMIN_ROOT mới có quyền thực hiện thao tác này.');
   }
   return user;
 };
@@ -31,7 +32,7 @@ export const adminSuccessionService = {
   // UC06: GET /admin-accounts
   async listAdminAccounts(params = {}) {
     if (!isMockMode()) {
-      return request(`/admin-accounts${buildQueryString(params)}`);
+      return request(`/admin-management/admins${buildQueryString(params)}`);
     }
     await delay();
     requireRootAdminMock();
@@ -78,9 +79,17 @@ export const adminSuccessionService = {
   // UC05: POST /admin-accounts
   async createAdminAccount(payload) {
     if (!isMockMode()) {
-      return request('/admin-accounts', {
+      return request('/auth/register', {
         method: 'POST',
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          username: payload.username.trim(),
+          fullName: payload.fullName.trim(),
+          email: payload.email?.trim() || null,
+          phone: payload.phone?.trim() || null,
+          citizenId: payload.cccd?.trim() || null,
+          password: payload.password,
+          confirmPassword: payload.confirmPassword,
+        }),
       });
     }
     await delay();
@@ -148,8 +157,8 @@ export const adminSuccessionService = {
     if (!['ACTIVE', 'INACTIVE', 'LOCKED'].includes(nextStatus)) {
       throw new ApiError(400, 'Trạng thái tài khoản không hợp lệ.');
     }
-    if (target.role === 'ROOT_ADMIN' && nextStatus !== 'ACTIVE') {
-      throw new ApiError(422, 'Không thể khóa hoặc vô hiệu hóa tài khoản ROOT_ADMIN hiện tại.');
+    if (target.role === 'ADMIN_ROOT' && nextStatus !== 'ACTIVE') {
+      throw new ApiError(422, 'Không thể khóa hoặc vô hiệu hóa tài khoản ADMIN_ROOT hiện tại.');
     }
     if (
       (db.successionConfig?.successorId === target.id || target.isSuccessor) &&
@@ -188,8 +197,8 @@ export const adminSuccessionService = {
     if (idx === -1) throw new ApiError(404, 'Không tìm thấy tài khoản Admin.');
 
     const target = db.users[idx];
-    if (target.role === 'ROOT_ADMIN') {
-      throw new ApiError(422, 'Không thể vô hiệu hóa tài khoản ROOT_ADMIN hiện tại.');
+    if (target.role === 'ADMIN_ROOT') {
+      throw new ApiError(422, 'Không thể vô hiệu hóa tài khoản ADMIN_ROOT hiện tại.');
     }
     if (db.successionConfig?.successorId === target.id || target.isSuccessor) {
       throw new ApiError(
@@ -206,7 +215,7 @@ export const adminSuccessionService = {
   // UC08: GET /succession/eligible-admins
   async getEligibleAdmins() {
     if (!isMockMode()) {
-      return request('/succession/eligible-admins');
+      return unwrap(await request('/succession/eligible-admins'));
     }
     await delay(140);
     requireRootAdminMock();
@@ -220,7 +229,7 @@ export const adminSuccessionService = {
   // UC08: GET /succession/current
   async getCurrentSuccession() {
     if (!isMockMode()) {
-      return request('/succession/current');
+      return unwrap(await request('/succession/current'));
     }
     await delay(140);
     requireRootAdminMock();
@@ -240,10 +249,10 @@ export const adminSuccessionService = {
   // UC08: PUT /succession/successor
   async designateSuccessor(successorId) {
     if (!isMockMode()) {
-      return request('/succession/successor', {
+      return unwrap(await request('/succession/successor', {
         method: 'PUT',
-        body: JSON.stringify({ successorId }),
-      });
+        body: JSON.stringify({ successorId: Number(successorId) }),
+      }));
     }
     await delay(220);
     const rootUser = requireRootAdminMock();
@@ -274,10 +283,10 @@ export const adminSuccessionService = {
       throw new ApiError(400, 'Vui lòng nhập nội dung báo cáo kiểm tra.');
     }
     if (!isMockMode()) {
-      return request('/succession/reports', {
+      return unwrap(await request('/succession/reports', {
         method: 'POST',
         body: JSON.stringify({ content: content.trim() }),
-      });
+      }));
     }
     await delay(220);
     const current = getStoredUser();
@@ -309,7 +318,7 @@ export const adminSuccessionService = {
   // UC10: GET /succession/reports
   async listInspectionReports(params = {}) {
     if (!isMockMode()) {
-      return request(`/succession/reports${buildQueryString(params)}`);
+      return unwrap(await request(`/succession/reports${buildQueryString(params)}`));
     }
     await delay(160);
     const current = getStoredUser();
@@ -327,7 +336,7 @@ export const adminSuccessionService = {
   // UC10: GET /succession/reports/{reportId}
   async getInspectionReportDetail(reportId) {
     if (!isMockMode()) {
-      return request(`/succession/reports/${reportId}`);
+      return unwrap(await request(`/succession/reports/${reportId}`));
     }
     await delay(120);
     const found = (getMockDb().successionReports || []).find((r) => r.id === reportId);
@@ -338,7 +347,7 @@ export const adminSuccessionService = {
   // UC10: POST /succession/reports/{reportId}/confirm
   async confirmInspectionReport(reportId) {
     if (!isMockMode()) {
-      return request(`/succession/reports/${reportId}/confirm`, { method: 'POST' });
+      return unwrap(await request(`/succession/reports/${reportId}/confirm`, { method: 'POST' }));
     }
     await delay(220);
     const rootUser = requireRootAdminMock();
@@ -367,7 +376,7 @@ export const adminSuccessionService = {
   // UC11: GET /succession/status (filtered by role!)
   async getSuccessionStatus() {
     if (!isMockMode()) {
-      return request('/succession/status');
+      return unwrap(await request('/succession/status'));
     }
     await delay(160);
     const current = getStoredUser();
@@ -403,8 +412,8 @@ export const adminSuccessionService = {
       heartbeatStatus,
     };
 
-    // UC08 / UC11 privacy rule: ONLY ROOT_ADMIN sees designated successor!
-    if (current?.role === 'ROOT_ADMIN') {
+    // UC08 / UC11 privacy rule: ONLY ADMIN_ROOT sees designated successor!
+    if (current?.role === 'ADMIN_ROOT') {
       payload.successor = successor
         ? sanitizeAccountForView(successor, cfg.successorId)
         : null;
@@ -418,7 +427,7 @@ export const adminSuccessionService = {
   // UC11: GET /succession/transfer-history
   async getTransferHistory() {
     if (!isMockMode()) {
-      return request('/succession/transfer-history');
+      return unwrap(await request('/succession/transfer-history'));
     }
     await delay(140);
     return [...(getMockDb().transferHistory || [])];

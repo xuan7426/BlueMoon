@@ -1,3 +1,4 @@
+
 package com.bluemoon.auth.dto.request;
 
 import jakarta.validation.constraints.Email;
@@ -19,6 +20,13 @@ public record AdminRegisterRequest(
                 message = "Tên đăng nhập chỉ gồm chữ, số, dấu . _ -"
         )
         String username,
+
+        @NotBlank(message = "Số CCCD không được để trống")
+        @Pattern(
+                regexp = "^[0-9]{12}$",
+                message = "Số CCCD phải gồm đúng 12 chữ số"
+        )
+        String citizenId,
 
         @Email(message = "Email không hợp lệ")
         @Size(max = 100, message = "Email tối đa 100 ký tự")

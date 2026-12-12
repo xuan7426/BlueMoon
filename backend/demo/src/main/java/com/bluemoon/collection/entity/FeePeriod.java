@@ -35,6 +35,9 @@ public class FeePeriod {
     @Column(name = "den_ngay", nullable = false)
     private LocalDate endDate;
 
+    @Column(name = "han_thanh_toan")
+    private LocalDate dueDate;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "loai_ky_thu", nullable = false, length = 20)
     private FeePeriodType periodType;
@@ -56,6 +59,8 @@ public class FeePeriod {
     public void setStartDate(LocalDate startDate) { this.startDate = startDate; }
     public LocalDate getEndDate() { return endDate; }
     public void setEndDate(LocalDate endDate) { this.endDate = endDate; }
+    public LocalDate getDueDate() { return dueDate; }
+    public void setDueDate(LocalDate dueDate) { this.dueDate = dueDate; }
     public FeePeriodType getPeriodType() { return periodType; }
     public void setPeriodType(FeePeriodType periodType) { this.periodType = periodType; }
     public BigDecimal getSuggestedAmount() { return suggestedAmount; }

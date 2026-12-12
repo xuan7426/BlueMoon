@@ -4,6 +4,23 @@ import { VEHICLE_DEFAULT_RATES, VEHICLE_TYPE_LABELS } from '../utils/formatters'
 
 const delay = (ms = 220) => new Promise((r) => setTimeout(r, ms));
 
+const feeMethodToApi = (value) => ({ BY_AREA: 'THEO_DIEN_TICH', FIXED_AMOUNT: 'FIXED_AMOUNT', BY_VEHICLE: 'BY_VEHICLE' }[value] || value);
+const feeMethodFromApi = (value) => {
+  const v = String(value || '').toUpperCase();
+  if (v.includes('DIEN_TICH') || v.includes('DIỆN TÍCH')) return 'BY_AREA';
+  if (v === 'FIXED_AMOUNT' || v === 'CO_DINH' || v.includes('CỐ ĐỊNH')) return 'FIXED_AMOUNT';
+  if (v === 'BY_VEHICLE') return 'BY_VEHICLE';
+  return value || 'FIXED_AMOUNT';
+};
+const feeStatusFromApi = (value) => value === 'DANG_AP_DUNG' ? 'ACTIVE' : value === 'NGUNG_AP_DUNG' ? 'INACTIVE' : value;
+const mapFee = async (fee) => {
+  const prices = await request(`/fees/${fee.id}/prices`).catch(() => []);
+  const currentPrice = [...(prices || [])].sort((a, b) => String(b.validFrom).localeCompare(String(a.validFrom)))[0];
+  return { ...fee, unitPrice: currentPrice?.amount ?? 0, status: feeStatusFromApi(fee.status), calculationMethod: feeMethodFromApi(fee.calculationMethod), billingCycle: fee.collectionCycle, description: fee.description || '', hasFinancialRecords: false };
+};
+const makeFeeCode = (name) => `FEE-${String(name || 'NEW').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '').slice(0, 12).toUpperCase()}-${Date.now().toString().slice(-5)}`;
+
+
 export const isParkingVehicleFee = (fee) =>
   Boolean(fee?.useParkingRates) ||
   (fee?.category === 'Phí gửi xe' &&
@@ -26,7 +43,10 @@ export const feeService = {
   // UC20: GET /fees
   async listFees(params = {}) {
     if (!isMockMode()) {
-      return request(`/fees${buildQueryString(params)}`);
+      const raw = await request(`/fees${buildQueryString({ name: params.keyword, status: params.status ? (params.status === 'ACTIVE' ? 'DANG_AP_DUNG' : 'NGUNG_AP_DUNG') : undefined })}`);
+      const mapped = await Promise.all((raw?.data ?? raw ?? []).map(mapFee));
+      const filtered = mapped.filter((fee) => !params.calculationMethod || fee.calculationMethod === params.calculationMethod);
+      return paginateList(filtered, params.page || 0, params.size || 10);
     }
     await delay();
     const db = getMockDb();
@@ -51,7 +71,8 @@ export const feeService = {
   // UC21: GET /fees/{feeId}
   async getFeeDetail(feeId) {
     if (!isMockMode()) {
-      return request(`/fees/${feeId}`);
+      const raw = await request(`/fees/${feeId}`);
+      return mapFee(raw?.data ?? raw);
     }
     await delay(140);
     const fee = getMockDb().fees.find((f) => f.id === feeId);
@@ -62,10 +83,22 @@ export const feeService = {
   // UC20: POST /fees
   async createFee(payload) {
     if (!isMockMode()) {
-      return request('/fees', {
+      const mandatory = !/tự nguyện|tu nguyen/i.test(payload.category || '');
+      const created = await request('/fees', {
         method: 'POST',
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          code: payload.code || makeFeeCode(payload.name),
+          name: payload.name.trim(),
+          category: payload.category,
+          unit: payload.unit || null,
+          calculationMethod: feeMethodToApi(payload.calculationMethod),
+          collectionCycle: payload.billingCycle || 'MONTHLY',
+          mandatory,
+          effectiveFrom: payload.effectiveFrom,
+          initialPrice: payload.unitPrice === '' || payload.unitPrice == null ? null : Number(payload.unitPrice),
+        }),
       });
+      return mapFee(created?.data ?? created);
     }
     await delay();
     const db = getMockDb();
@@ -98,10 +131,17 @@ export const feeService = {
   // UC21: PATCH /fees/{feeId}
   async updateFee(feeId, payload) {
     if (!isMockMode()) {
-      return request(`/fees/${feeId}`, {
-        method: 'PATCH',
-        body: JSON.stringify(payload),
+      const response = await request(`/fees/${feeId}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          name: payload.name.trim(),
+          category: payload.category,
+          unit: payload.unit || null,
+          calculationMethod: feeMethodToApi(payload.calculationMethod),
+          collectionCycle: payload.billingCycle || 'MONTHLY',
+        }),
       });
+      return mapFee(response?.data ?? response);
     }
     await delay();
     const db = getMockDb();
@@ -133,7 +173,8 @@ export const feeService = {
   // UC22: DELETE /fees/{feeId}
   async deleteFee(feeId) {
     if (!isMockMode()) {
-      return request(`/fees/${feeId}`, { method: 'DELETE' });
+      const response = await request(`/fees/${feeId}/deactivate`, { method: 'PATCH' });
+      return { action: 'DEACTIVATED', message: 'Đã ngừng áp dụng khoản thu.', fee: response?.data ?? response };
     }
     await delay();
     const db = getMockDb();
@@ -164,7 +205,12 @@ export const feeService = {
   // UC23: List periods
   async listFeePeriods() {
     if (!isMockMode()) {
-      return request('/fee-periods');
+      const raw = await request('/fee-periods');
+      return (raw?.data ?? raw ?? []).map((period) => ({
+        ...period,
+        month: period.startDate ? `${period.startDate.slice(5, 7)}/${period.startDate.slice(0, 4)}` : '',
+        dueDate: period.dueDate || '',
+      }));
     }
     await delay(140);
     return [...getMockDb().feePeriods];
@@ -173,12 +219,30 @@ export const feeService = {
   // UC23: POST /fee-periods
   async createFeePeriod(payload) {
     if (!isMockMode()) {
-      const created = await request('/fee-periods', {
+      const startDate = payload.startDate;
+      const endDate = payload.endDate;
+      const month = payload.month || (startDate ? `${startDate.slice(5, 7)}/${startDate.slice(0, 4)}` : '');
+      const code = `PER-${month.replace('/', '')}-${Date.now().toString().slice(-5)}`;
+      const createdRaw = await request('/fee-periods', {
         method: 'POST',
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          code,
+          name: payload.name?.trim() || `Kỳ thu tháng ${month}`,
+          startDate,
+          endDate,
+          dueDate: payload.dueDate || null,
+          periodType: 'DINH_KY',
+          suggestedAmount: null,
+        }),
       });
+      const created = createdRaw?.data ?? createdRaw;
+      // Kỳ mới tạo cần chuyển sang DANG_THU trước khi lập công nợ theo quy tắc Backend.
+      const activatedRaw = await request(`/fee-periods/${created.id}/status`, {
+        method: 'PATCH', body: JSON.stringify({ status: 'DANG_THU' }),
+      });
+      const activated = activatedRaw?.data ?? activatedRaw;
       window.dispatchEvent(new CustomEvent('bluemoon:periods-changed'));
-      return created;
+      return { ...activated, month, dueDate: activated.dueDate || payload.dueDate || '' };
     }
     await delay();
     const db = getMockDb();
@@ -207,10 +271,39 @@ export const feeService = {
   // UC23: POST /fee-periods/{periodId}/preview
   async previewApartmentFees(periodId, feeIds = []) {
     if (!isMockMode()) {
-      return request(`/fee-periods/${periodId}/preview`, {
-        method: 'POST',
-        body: JSON.stringify({ feeIds }),
-      });
+      const previews = await Promise.all(feeIds.map(async (feeTypeId) => {
+        const [raw, feeRaw] = await Promise.all([
+          request('/receivables/preview', {
+            method: 'POST', body: JSON.stringify({ feePeriodId: Number(periodId), feeTypeId: Number(feeTypeId), apartmentIds: null }),
+          }),
+          request(`/fees/${feeTypeId}`),
+        ]);
+        return { preview: raw?.data ?? raw, feeName: (feeRaw?.data ?? feeRaw)?.name || `Khoản thu ${feeTypeId}` };
+      }));
+      const items = previews.flatMap(({ preview, feeName }) => (preview.items || []).map((item) => ({
+        id: `${preview.feeTypeId}-${item.apartmentId}`,
+        periodId,
+        apartmentId: item.apartmentId,
+        apartmentCode: item.apartmentCode,
+        apartmentName: item.apartmentCode,
+        ownerName: item.apartmentCode,
+        feeId: preview.feeTypeId,
+        feeName,
+        basisLabel: item.area ? `${item.area} m²` : '1 căn hộ',
+        unitPrice: item.unitPrice,
+        amountDue: Number(item.amount || 0),
+        amountPaid: 0,
+        remainingAmount: Number(item.amount || 0),
+        status: item.alreadyGenerated ? 'ALREADY_GENERATED' : 'UNPAID',
+        isDuplicate: Boolean(item.alreadyGenerated),
+      })));
+      const valid = items.filter((item) => !item.isDuplicate);
+      return { items, summary: {
+        totalApartments: new Set(valid.map((item) => item.apartmentCode)).size,
+        totalAmountDue: valid.reduce((sum, item) => sum + item.amountDue, 0),
+        unpaidCount: valid.length, paidCount: 0, partiallyPaidCount: 0,
+        duplicateCount: items.filter((item) => item.isDuplicate).length,
+      } };
     }
     await delay(300);
     const db = getMockDb();
@@ -298,10 +391,26 @@ export const feeService = {
   // UC23: POST /fee-periods/{periodId}/generate
   async generateApartmentFees(periodId, feeIds = []) {
     if (!isMockMode()) {
-      return request(`/fee-periods/${periodId}/generate`, {
-        method: 'POST',
-        body: JSON.stringify({ feeIds }),
-      });
+      const generated = [];
+      for (const feeTypeId of feeIds) {
+        // Re-check duplicates immediately before inserting, then send only eligible apartments.
+        const previewRaw = await request('/receivables/preview', {
+          method: 'POST',
+          body: JSON.stringify({ feePeriodId: Number(periodId), feeTypeId: Number(feeTypeId), apartmentIds: null }),
+        });
+        const preview = previewRaw?.data ?? previewRaw;
+        const apartmentIds = (preview?.items || [])
+          .filter((item) => !item.alreadyGenerated && Number(item.amount || 0) > 0)
+          .map((item) => Number(item.apartmentId));
+        if (!apartmentIds.length) continue;
+
+        const raw = await request('/receivables', {
+          method: 'POST',
+          body: JSON.stringify({ feePeriodId: Number(periodId), feeTypeId: Number(feeTypeId), apartmentIds }),
+        });
+        generated.push(...(raw?.data ?? raw ?? []));
+      }
+      return { createdCount: generated.length, items: generated };
     }
     await delay(320);
     const preview = await this.previewApartmentFees(periodId, feeIds);
@@ -341,7 +450,22 @@ export const feeService = {
   // UC23: GET /fee-periods/{periodId}/apartment-fees
   async getPeriodApartmentFees(periodId, params = {}) {
     if (!isMockMode()) {
-      return request(`/fee-periods/${periodId}/apartment-fees${buildQueryString(params)}`);
+      const raw = await request(`/receivables${buildQueryString({ feePeriodId: Number(periodId) })}`);
+      const receivables = raw?.data ?? raw ?? [];
+      const rows = receivables.map((r) => ({
+        id: r.id, periodId: r.feePeriodId, periodName: r.feePeriodName,
+        apartmentId: r.apartmentId, apartmentCode: r.apartmentCode, apartmentName: r.apartmentCode,
+        ownerName: r.apartmentCode, feeId: r.feeTypeId, feeName: r.feeTypeName,
+        amountDue: Number(r.amountDue || 0), amountPaid: Number(r.amountPaid || 0),
+        remainingAmount: Number(r.outstanding || 0), status: r.status,
+      }));
+      return { ...paginateList(rows, params.page || 0, params.size || 100), summary: {
+        totalApartments: new Set(rows.map((r) => r.apartmentCode)).size,
+        totalAmountDue: rows.reduce((sum, r) => sum + r.amountDue, 0),
+        unpaidCount: rows.filter((r) => r.status === 'UNPAID').length,
+        paidCount: rows.filter((r) => r.status === 'PAID').length,
+        partiallyPaidCount: rows.filter((r) => r.status === 'PARTIALLY_PAID').length,
+      } };
     }
     await delay();
     const db = getMockDb();

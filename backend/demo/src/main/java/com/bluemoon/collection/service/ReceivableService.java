@@ -32,7 +32,17 @@ public class ReceivableService {
  }
  public List<ReceivableResponse> generate(GenerateReceivablesRequest req){
   ReceivablePreviewResponse preview=preview(req); FeePeriod period=periods.findById(req.feePeriodId()).orElseThrow(); FeeType type=feeTypes.findById(req.feeTypeId()).orElseThrow(); List<ReceivableResponse> result=new ArrayList<>();
-  for(var item:preview.items()){ if(item.alreadyGenerated()) throw BusinessException.conflict("Đã lập khoản phải thu cho căn hộ "+item.apartmentCode()+" trong kỳ này"); Apartment a=apartments.findById(item.apartmentId()).orElseThrow(); Receivable r=new Receivable(); r.setCode("PTT-"+UUID.randomUUID().toString().substring(0,8).toUpperCase()); r.setApartment(a); r.setFeePeriod(period); r.setFeeType(type); r.setAmountDue(item.amount()); r.setAmountPaid(BigDecimal.ZERO); r.setAreaSnapshot(type.getMandatory()?a.getArea():null); r.setUnitPriceSnapshot(item.unitPrice()); r.setStatus(ReceivableStatus.UNPAID); result.add(map(receivables.save(r))); }
+  for(var item:preview.items()){
+   // Idempotent: skip apartment/fee/period combinations already generated.
+   // This prevents a single existing receivable from aborting the whole batch.
+   if(item.alreadyGenerated()) continue;
+   Apartment a=apartments.findById(item.apartmentId()).orElseThrow();
+   Receivable r=new Receivable(); r.setCode("PTT-"+UUID.randomUUID().toString().substring(0,8).toUpperCase());
+   r.setApartment(a); r.setFeePeriod(period); r.setFeeType(type); r.setAmountDue(item.amount());
+   r.setAmountPaid(BigDecimal.ZERO); r.setAreaSnapshot(type.getMandatory()?a.getArea():null);
+   r.setUnitPriceSnapshot(item.unitPrice()); r.setStatus(ReceivableStatus.UNPAID);
+   result.add(map(receivables.save(r)));
+  }
   return result;
  }
  @Transactional(readOnly=true) public List<ReceivableResponse> search(Long apartmentId,Long periodId,Long feeTypeId,ReceivableStatus status){return receivables.search(apartmentId,periodId,feeTypeId,status).stream().map(this::map).toList();}

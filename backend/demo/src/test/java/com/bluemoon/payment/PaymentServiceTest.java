@@ -4,6 +4,8 @@ import com.bluemoon.apartment.entity.Apartment;
 import com.bluemoon.auth.entity.AdminUser;
 import com.bluemoon.auth.repository.AdminUserRepository;
 import com.bluemoon.collection.entity.Receivable;
+import com.bluemoon.collection.entity.FeePeriod;
+import com.bluemoon.fee.entity.FeeType;
 import com.bluemoon.collection.entity.ReceivableStatus;
 import com.bluemoon.collection.repository.ReceivableRepository;
 import com.bluemoon.common.BusinessException;
@@ -48,6 +50,21 @@ class PaymentServiceTest {
         Receivable receivable = new Receivable();
         receivable.setCode("R-101");
         receivable.setApartment(apartment);
+
+        // Receivable requires FeeType and FeePeriod relations in production.
+        // Populate them in the unit-test fixture because PaymentMapper reads both names.
+        FeeType feeType = new FeeType();
+        feeType.setId(1L);
+        feeType.setCode("PHI_DICH_VU");
+        feeType.setName("Phí dịch vụ");
+        receivable.setFeeType(feeType);
+
+        FeePeriod feePeriod = new FeePeriod();
+        feePeriod.setId(1L);
+        feePeriod.setCode("2026-12");
+        feePeriod.setName("Kỳ thu tháng 12/2026");
+        receivable.setFeePeriod(feePeriod);
+
         receivable.setAmountDue(new BigDecimal("350000"));
         receivable.setAmountPaid(new BigDecimal("100000"));
         receivable.setStatus(ReceivableStatus.PARTIALLY_PAID);

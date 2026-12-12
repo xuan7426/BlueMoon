@@ -67,7 +67,7 @@ export function AppProvider({ children, initialUser = null }) {
     async (credentials) => {
       const user = await authService.login(credentials);
       setCurrentUser(user);
-      showToast(`Đăng nhập thành công (${user.fullName || user.username})`, 'success');
+      showToast(`Đăng nhập thành công (${user?.fullName || user?.username || 'Admin'})`, 'success');
       return user;
     },
     [showToast]

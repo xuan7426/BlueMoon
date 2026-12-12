@@ -8,18 +8,26 @@ public final class PaymentMapper {
     private PaymentMapper() {}
 
     public static PaymentResponse toResponse(Payment payment) {
+        var receivable = payment.getReceivable();
         return new PaymentResponse(payment.getId(), payment.getCode(), payment.getReceiptNumber(),
-                payment.getReceivable().getId(), payment.getReceivable().getApartment().getCode(),
+                receivable == null ? null : receivable.getId(),
+                receivable == null || receivable.getApartment() == null ? null : receivable.getApartment().getCode(),
                 payment.getAmount(), payment.getPaymentDate(), payment.getMethod(), payment.getStatus(),
-                payment.getRecordedBy() == null ? null : payment.getRecordedBy().getUsername());
+                payment.getRecordedBy() == null ? null : payment.getRecordedBy().getUsername(),
+                payment.getPayerName(), payment.getBankTransactionRef(),
+                receivable == null || receivable.getFeeType() == null ? "Khoản thu không xác định" : receivable.getFeeType().getName(),
+                receivable == null || receivable.getFeePeriod() == null ? "Kỳ thu không xác định" : receivable.getFeePeriod().getName());
     }
 
     public static PaymentDetailResponse toDetailResponse(Payment payment) {
+        var receivable = payment.getReceivable();
         return new PaymentDetailResponse(payment.getId(), payment.getCode(), payment.getReceiptNumber(),
-                payment.getReceivable().getId(), payment.getReceivable().getApartment().getCode(),
-                payment.getReceivable().getFeeType().getName(), payment.getReceivable().getFeePeriod().getName(),
+                receivable == null ? null : receivable.getId(),
+                receivable == null || receivable.getApartment() == null ? null : receivable.getApartment().getCode(),
+                receivable == null || receivable.getFeeType() == null ? "Khoản thu không xác định" : receivable.getFeeType().getName(),
+                receivable == null || receivable.getFeePeriod() == null ? "Kỳ thu không xác định" : receivable.getFeePeriod().getName(),
                 payment.getAmount(), payment.getPaymentDate(), payment.getMethod(), payment.getStatus(),
                 payment.getRecordedBy() == null ? null : payment.getRecordedBy().getUsername(),
-                payment.getNote(), payment.getCreatedAt());
+                payment.getNote(), payment.getCreatedAt(), payment.getPayerName(), payment.getBankTransactionRef());
     }
 }

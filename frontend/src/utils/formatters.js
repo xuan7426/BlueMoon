@@ -83,6 +83,8 @@ export const RESIDENT_STATUS_LABELS = {
 };
 
 export const APARTMENT_STATUS_LABELS = {
+  ACTIVE: 'Đang sử dụng',
+  INACTIVE: 'Chưa sử dụng',
   IN_USE: 'Đang sử dụng',
   NOT_IN_USE: 'Chưa sử dụng',
 };

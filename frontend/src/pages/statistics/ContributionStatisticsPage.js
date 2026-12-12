@@ -130,9 +130,10 @@ export default function ContributionStatisticsPage() {
           className="h-9 px-3 text-sm bg-white border border-[#E2E8F0] rounded-[8px]"
         >
           <option value="">Tất cả trạng thái</option>
-          <option value="ACTIVE">ACTIVE</option>
-          <option value="COMPLETED">COMPLETED</option>
-          <option value="CANCELLED">CANCELLED</option>
+          <option value="DRAFT">DRAFT</option>
+          <option value="OPEN">Đang vận động</option>
+          <option value="CLOSED">Đã kết thúc</option>
+          <option value="CANCELLED">Đã hủy</option>
         </select>
         <div className="flex flex-wrap items-center gap-2 text-xs text-[#475569]">
           <span className="font-medium whitespace-nowrap">Từ</span>
@@ -282,7 +283,7 @@ export default function ContributionStatisticsPage() {
                   <thead>
                     <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-semibold text-[#64748B]">
                       <th className="py-2.5 px-4">Mã bản ghi</th>
-                      <th className="py-2.5 px-3">Căn hộ / Người đóng</th>
+                      <th className="py-2.5 px-3">Căn hộ / Người ghi nhận</th>
                       <th className="py-2.5 px-3 text-right">Số tiền</th>
                       <th className="py-2.5 px-3">Ngày đóng</th>
                       <th className="py-2.5 px-3">Phương thức</th>
@@ -294,12 +295,12 @@ export default function ContributionStatisticsPage() {
                       <tr key={rec.id} className="hover:bg-slate-50">
                         <td className="py-2.5 px-4 font-semibold tabular-nums">{rec.id}</td>
                         <td className="py-2.5 px-3">
-                          <span className="font-semibold text-[#0D9488]">{rec.apartmentCode}</span> • {rec.contributorName}
+                          <span className="font-semibold text-[#0D9488]">{rec.apartmentCode}</span> • {rec.recordedBy || "Admin"}
                         </td>
                         <td className="py-2.5 px-3 text-right font-semibold text-[#059669] tabular-nums">
                           {formatVND(rec.amount)}
                         </td>
-                        <td className="py-2.5 px-3 tabular-nums text-[#64748B]">{formatDateTime(rec.contributedAt)}</td>
+                        <td className="py-2.5 px-3 tabular-nums text-[#64748B]">{formatDateTime(rec.contributionDate)}</td>
                         <td className="py-2.5 px-3">
                           {PAYMENT_METHOD_LABELS[rec.method] || rec.method}
                         </td>

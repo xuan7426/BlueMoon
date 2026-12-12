@@ -4,11 +4,62 @@ import { getMockDb, saveMockDb } from './mockDatabase';
 
 const delay = (ms = 220) => new Promise((r) => setTimeout(r, ms));
 
+const unwrap = (value) => value?.data ?? value;
+const mapReceivable = (r) => ({
+  ...r,
+  id: r.id,
+  apartmentCode: r.apartmentCode,
+  ownerName: r.ownerName || r.apartmentCode,
+  feeName: r.feeTypeName,
+  periodName: r.feePeriodName,
+  amountDue: Number(r.amountDue || 0),
+  amountPaid: Number(r.amountPaid || 0),
+  remainingAmount: Number(r.outstanding ?? (Number(r.amountDue || 0) - Number(r.amountPaid || 0))),
+  status: r.status,
+});
+const mapPayment = (p) => ({
+  ...p,
+  paymentCode: p.code,
+  receiptCode: p.receiptNumber || '',
+  confirmedBy: p.recordedBy || '',
+  amountReceived: Number(p.amount || 0),
+  paymentMethod: p.method,
+  payerName: p.payerName || '',
+  bankTransactionRef: p.bankTransactionRef || '',
+  feeName: p.feeTypeName || '',
+  periodName: p.feePeriodName || '',
+  status: p.status === 'CONFIRMED' ? 'SUCCESS' : p.status,
+});
+const mapReceipt = (r) => ({
+  ...r,
+  receiptCode: r.receiptNumber,
+  paymentCode: r.paymentCode,
+  amountReceived: Number(r.amount || 0),
+  paymentMethod: r.paymentMethod,
+  payerName: r.payerName || '',
+  bankTransactionRef: r.bankTransactionRef || '',
+  feeName: r.feeTypeName,
+  periodName: r.feePeriodName,
+  confirmedBy: r.recordedBy,
+});
+
+
 export const paymentService = {
   // UC24: GET /apartment-fees
   async searchApartmentFees(params = {}) {
     if (!isMockMode()) {
-      return request(`/apartment-fees${buildQueryString(params)}`);
+      const raw = unwrap(await request(`/receivables${buildQueryString({ status: params.status })}`)) || [];
+      const qApt = (params.apartmentCode || '').toLowerCase();
+      const qOwner = (params.ownerName || '').toLowerCase();
+      const qFee = (params.feeName || '').toLowerCase();
+      const qPeriod = (params.periodName || '').toLowerCase();
+      const filtered = raw.map(mapReceivable).filter((r) =>
+        (!qApt || r.apartmentCode?.toLowerCase().includes(qApt)) &&
+        (!qOwner || r.ownerName?.toLowerCase().includes(qOwner)) &&
+        (!qFee || r.feeName?.toLowerCase().includes(qFee)) &&
+        (!qPeriod || r.periodName?.toLowerCase().includes(qPeriod))
+      );
+      return paginateList(filtered, params.page || 0, params.size || 100);
     }
     await delay();
     const db = getMockDb();
@@ -33,7 +84,7 @@ export const paymentService = {
   // UC24: GET /apartment-fees/{apartmentFeeId}
   async getApartmentFeeDetail(apartmentFeeId) {
     if (!isMockMode()) {
-      return request(`/apartment-fees/${apartmentFeeId}`);
+      return mapReceivable(unwrap(await request(`/receivables/${apartmentFeeId}`)));
     }
     await delay(120);
     const fee = getMockDb().apartmentFees.find((af) => af.id === apartmentFeeId);
@@ -44,10 +95,19 @@ export const paymentService = {
   // UC24: POST /apartment-fees/{apartmentFeeId}/payments
   async recordPayment(apartmentFeeId, payload) {
     if (!isMockMode()) {
-      return request(`/apartment-fees/${apartmentFeeId}/payments`, {
+      const response = unwrap(await request('/payments', {
         method: 'POST',
-        body: JSON.stringify(payload),
-      });
+        body: JSON.stringify({
+          receivableId: Number(apartmentFeeId),
+          amount: Number(payload.amountReceived),
+          paymentDate: String(payload.paymentDate || new Date().toISOString()).slice(0, 10),
+          method: payload.paymentMethod,
+          note: payload.note?.trim() || null,
+          payerName: payload.payerName?.trim() || null,
+          bankTransactionRef: payload.paymentMethod === 'BANK_TRANSFER' ? payload.bankTransactionRef?.trim() || null : null,
+        }),
+      }));
+      return { payment: mapPayment(response), receivable: await this.getApartmentFeeDetail(apartmentFeeId) };
     }
     await delay(280);
     const db = getMockDb();
@@ -111,7 +171,20 @@ export const paymentService = {
   // UC25: GET /payments
   async listPayments(params = {}) {
     if (!isMockMode()) {
-      return request(`/payments${buildQueryString(params)}`);
+      const raw = unwrap(await request('/payments')) || [];
+      const filtered = raw.map(mapPayment).filter((p) => {
+        const text = `${p.payerName} ${p.code || p.paymentCode} ${p.recordedBy || ''}`.toLowerCase();
+        const date = String(p.paymentDate || '').slice(0, 10);
+        return (!params.apartmentCode || p.apartmentCode?.toLowerCase().includes(params.apartmentCode.toLowerCase())) &&
+          (!params.residentName || text.includes(params.residentName.toLowerCase())) &&
+          (!params.feeName || p.feeName?.toLowerCase().includes(params.feeName.toLowerCase())) &&
+          (!params.periodName || p.periodName?.toLowerCase().includes(params.periodName.toLowerCase())) &&
+          (!params.paymentMethod || p.paymentMethod === params.paymentMethod) &&
+          (!params.paymentDate || date === params.paymentDate) &&
+          (!params.fromDate || date >= params.fromDate) && (!params.toDate || date <= params.toDate) &&
+          (!params.status || p.status === params.status || (params.status === 'CONFIRMED' && p.status === 'SUCCESS'));
+      });
+      return paginateList(filtered, params.page || 0, params.size || 10);
     }
     await delay();
     const db = getMockDb();
@@ -149,7 +222,7 @@ export const paymentService = {
   // UC25: GET /payments/{paymentId}
   async getPaymentDetail(paymentId) {
     if (!isMockMode()) {
-      return request(`/payments/${paymentId}`);
+      return mapPayment(unwrap(await request(`/payments/${paymentId}`)));
     }
     await delay(140);
     const payment = getMockDb().payments.find((p) => p.id === paymentId);
@@ -160,7 +233,7 @@ export const paymentService = {
   // UC24 & UC25: GET /payments/{paymentId}/receipt
   async getReceipt(paymentId) {
     if (!isMockMode()) {
-      return request(`/payments/${paymentId}/receipt`);
+      return mapReceipt(unwrap(await request(`/receipts/${paymentId}`)));
     }
     await delay(120);
     const payment = getMockDb().payments.find((p) => p.id === paymentId);

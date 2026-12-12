@@ -7,11 +7,11 @@ const USER_KEYS = ['bluemoon_current_user', 'currentUser', 'user', 'authUser'];
 export const MOCK_ADMIN_ACCOUNTS = [
   {
     id: 'USR-0001',
-    username: 'root_admin',
+    username: 'admin_root',
     password: '123',
     fullName: 'Nguyễn Minh Quân',
     email: 'quan.nm@bluemoon.vn',
-    role: 'ROOT_ADMIN',
+    role: 'ADMIN_ROOT',
     status: 'ACTIVE',
   },
   {
@@ -56,7 +56,7 @@ export function normalizeUser(raw) {
     'ADMIN';
 
   return {
-    id: raw.id || raw.userId || raw.accountId || '',
+    id: raw.id || raw.adminId || raw.userId || raw.accountId || '',
     username,
     fullName,
     gender: raw.gender || 'Nam',
@@ -136,7 +136,11 @@ export const authService = {
       }
       try {
         const data = await request('/auth/me');
-        const user = normalizeUser(data?.user || data);
+        //const user = normalizeUser(data?.user || data);
+
+        const responseData = data?.data || data;
+
+        const user = normalizeUser(responseData?.admin || responseData?.user || responseData?.account || responseData);
         if (user) {
           localStorage.setItem('bluemoon_current_user', JSON.stringify(user));
         }
@@ -144,7 +148,8 @@ export const authService = {
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) {
           const me = await request('/users/me');
-          const user = normalizeUser(me?.user || me);
+          const responseData = me?.data || me;
+          const user = normalizeUser(responseData?.admin || responseData?.user || responseData?.account || responseData);
           if (user) {
             localStorage.setItem('bluemoon_current_user', JSON.stringify(user));
           }
@@ -185,14 +190,22 @@ export const authService = {
         body: JSON.stringify({ username: trimmedUsername, password }),
       });
 
-      const token = res?.accessToken || res?.token || res?.jwt || null;
-      let user = normalizeUser(res?.user || res?.account || res);
+      // Lấy dữ liệu bên trong ApiResponse.data
+      const responseData = res?.data || res;
+
+      const token = responseData?.accessToken || responseData?.token || responseData?.jwt || null;
+      let user = normalizeUser(responseData?.user || responseData?.account || responseData?.admin || null);
 
       if (token) {
         localStorage.setItem('bluemoon_access_token', token);
       }
       if (!user && token) {
         user = await this.fetchCurrentUser();
+      }
+
+      if (!user)
+      {
+        throw new ApiError(500, "Đăng nhập thành công nhưng không thể đọc thông tin tài khoản.")
       }
       saveAuthSession({ token, user });
       return user;

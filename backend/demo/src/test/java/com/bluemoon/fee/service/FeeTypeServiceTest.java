@@ -1,9 +1,13 @@
+
 package com.bluemoon.fee.service;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.ArgumentMatchers;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -14,7 +18,6 @@ import com.bluemoon.fee.entity.FeeType;
 import com.bluemoon.fee.mapper.FeeTypeMapper;
 import com.bluemoon.fee.repository.FeePriceRepository;
 import com.bluemoon.fee.repository.FeeTypeRepository;
-import com.bluemoon.fee.service.FeeTypeService;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -28,11 +31,17 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class FeeTypeServiceTest {
 
-    @Mock private FeeTypeRepository types;
-    @Mock private FeePriceRepository prices;
-    @Mock private FeeTypeMapper mapper;
+    @Mock
+    private FeeTypeRepository types;
 
-    @InjectMocks private FeeTypeService service;
+    @Mock
+    private FeePriceRepository prices;
+
+    @Mock
+    private FeeTypeMapper mapper;
+
+    @InjectMocks
+    private FeeTypeService service;
 
     private FeeType sampleFeeType() {
         FeeType fee = new FeeType();
@@ -54,6 +63,7 @@ class FeeTypeServiceTest {
                 "Theo dien tich", "HANG_THANG", true,
                 LocalDate.of(2026, 12, 1)
         );
+
         FeeType saved = sampleFeeType();
 
         when(types.existsByCode("PHI001")).thenReturn(false);
@@ -73,6 +83,7 @@ class FeeTypeServiceTest {
                 "Theo dien tich", "HANG_THANG", true,
                 LocalDate.of(2026, 12, 1), new BigDecimal("5000")
         );
+
         FeeType saved = sampleFeeType();
 
         when(types.existsByCode("PHI001")).thenReturn(false);
@@ -96,25 +107,44 @@ class FeeTypeServiceTest {
                 "Theo dien tich", "HANG_THANG", true,
                 LocalDate.of(2026, 12, 1)
         );
+
         when(types.existsByCode("PHI001")).thenReturn(true);
 
         ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class, () -> service.create(request));
+                ResponseStatusException.class,
+                () -> service.create(request)
+        );
 
         assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
         verify(types, never()).save(any());
     }
 
     @Test
-    void search_passesNormalizedFilters() {
-        when(types.search("PHI", "dich vu", "BAT_BUOC", "DANG_AP_DUNG", true))
-                .thenReturn(List.of(sampleFeeType()));
-        when(mapper.toResponse(any(FeeType.class))).thenReturn(null);
+    void search_usesSpecificationAndReturnsResults() {
+        FeeType fee = sampleFeeType();
 
-        service.search(" PHI ", " dich vu ", " BAT_BUOC ",
-                " DANG_AP_DUNG ", true);
+        when(types.findAll(
+                ArgumentMatchers.<Specification<FeeType>>any()
+        )).thenReturn(List.of(fee));
 
-        verify(types).search("PHI", "dich vu", "BAT_BUOC", "DANG_AP_DUNG", true);
+        when(mapper.toResponse(fee)).thenReturn(null);
+
+        List<?> result = service.search(
+                " PHI ",
+                " dich vu ",
+                " BAT_BUOC ",
+                " DANG_AP_DUNG ",
+                true
+        );
+
+        assertNotNull(result);
+        assertEquals(1, result.size());
+
+        verify(types).findAll(
+                ArgumentMatchers.<Specification<FeeType>>any()
+        );
+
+        verify(mapper).toResponse(fee);
     }
 
     @Test
@@ -122,7 +152,9 @@ class FeeTypeServiceTest {
         when(types.findById(99L)).thenReturn(Optional.empty());
 
         ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class, () -> service.findById(99L));
+                ResponseStatusException.class,
+                () -> service.findById(99L)
+        );
 
         assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
     }
@@ -130,6 +162,7 @@ class FeeTypeServiceTest {
     @Test
     void addPrice_invalidDate() {
         when(types.findById(1L)).thenReturn(Optional.of(sampleFeeType()));
+
         CreateFeePriceRequest request = new CreateFeePriceRequest(
                 new BigDecimal("5000"),
                 LocalDate.of(2026, 12, 31),
@@ -137,7 +170,9 @@ class FeeTypeServiceTest {
         );
 
         ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class, () -> service.addPrice(1L, request));
+                ResponseStatusException.class,
+                () -> service.addPrice(1L, request)
+        );
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
         verify(prices, never()).save(any());
@@ -146,18 +181,25 @@ class FeeTypeServiceTest {
     @Test
     void addPrice_overlap() {
         when(types.findById(1L)).thenReturn(Optional.of(sampleFeeType()));
+
         CreateFeePriceRequest request = new CreateFeePriceRequest(
                 new BigDecimal("6000"),
                 LocalDate.of(2026, 12, 1),
                 LocalDate.of(2026, 12, 31)
         );
+
         when(prices
                 .existsByFeeType_IdAndValidFromLessThanEqualAndValidToGreaterThanEqual(
-                        1L, request.validTo(), request.validFrom()))
+                        1L,
+                        request.validTo(),
+                        request.validFrom()
+                ))
                 .thenReturn(true);
 
         ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class, () -> service.addPrice(1L, request));
+                ResponseStatusException.class,
+                () -> service.addPrice(1L, request)
+        );
 
         assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
         verify(prices, never()).save(any());
@@ -166,6 +208,7 @@ class FeeTypeServiceTest {
     @Test
     void effectivePrice_success() {
         FeeType fee = sampleFeeType();
+
         FeePrice price = new FeePrice();
         price.setId(10L);
         price.setFeeType(fee);
@@ -174,24 +217,41 @@ class FeeTypeServiceTest {
         price.setValidTo(null);
 
         when(types.findById(1L)).thenReturn(Optional.of(fee));
-        when(prices.findEffectivePrices(1L, LocalDate.of(2026, 12, 10)))
-                .thenReturn(List.of(price));
+
+        when(prices.findEffectivePrices(
+                1L,
+                LocalDate.of(2026, 12, 10)
+        )).thenReturn(List.of(price));
+
         when(mapper.toPriceResponse(price)).thenReturn(null);
 
-        service.effectivePrice(1L, LocalDate.of(2026, 12, 10));
+        service.effectivePrice(
+                1L,
+                LocalDate.of(2026, 12, 10)
+        );
 
-        verify(prices).findEffectivePrices(1L, LocalDate.of(2026, 12, 10));
+        verify(prices).findEffectivePrices(
+                1L,
+                LocalDate.of(2026, 12, 10)
+        );
     }
 
     @Test
     void effectivePrice_notFound() {
         when(types.findById(1L)).thenReturn(Optional.of(sampleFeeType()));
-        when(prices.findEffectivePrices(1L, LocalDate.of(2026, 12, 10)))
-                .thenReturn(List.of());
+
+        when(prices.findEffectivePrices(
+                1L,
+                LocalDate.of(2026, 12, 10)
+        )).thenReturn(List.of());
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
-                () -> service.effectivePrice(1L, LocalDate.of(2026, 12, 10)));
+                () -> service.effectivePrice(
+                        1L,
+                        LocalDate.of(2026, 12, 10)
+                )
+        );
 
         assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
     }

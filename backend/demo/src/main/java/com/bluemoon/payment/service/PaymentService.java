@@ -55,6 +55,10 @@ public class PaymentService {
     }
 
     public PaymentResponse create(CreatePaymentRequest request) {
+        if (request.method() == com.bluemoon.payment.entity.PaymentMethod.BANK_TRANSFER
+                && (request.bankTransactionRef() == null || request.bankTransactionRef().isBlank())) {
+            throw BusinessException.badRequest("Mã giao dịch ngân hàng không được để trống khi thanh toán chuyển khoản");
+        }
         Receivable receivable = receivables.findByIdForUpdate(request.receivableId())
         .orElseThrow(() -> new NotFoundException("Không tìm thấy khoản phải thu"));
 
@@ -78,6 +82,9 @@ public class PaymentService {
         payment.setStatus(PaymentStatus.CONFIRMED);
         payment.setRecordedBy(admin);
         payment.setNote(request.note());
+        payment.setBankTransactionRef(request.method() == com.bluemoon.payment.entity.PaymentMethod.BANK_TRANSFER
+                ? (request.bankTransactionRef() == null ? null : request.bankTransactionRef().trim()) : null);
+        payment.setPayerName(request.payerName() == null ? null : request.payerName().trim());
         payment = payments.save(payment);
 
         // Phiếu thu thuộc bảng phieu_thu (V6), không lưu cột giả trong giao_dich_thanh_toan.
@@ -86,6 +93,7 @@ public class PaymentService {
         receipt.setCode(generateCode("PT-"));
         receipt.setPayment(payment);
         receipt.setAmount(request.amount());
+        receipt.setPayerName(request.payerName() == null ? null : request.payerName().trim());
         receipt.setNote(request.note());
         receipt.setContent("Phiếu thu cho giao dịch " + payment.getCode());
         receipts.save(receipt);
@@ -201,7 +209,10 @@ public class PaymentService {
 
     private void attachReceiptNumber(Payment payment) {
         receipts.findByPayment_Id(payment.getId())
-                .ifPresent(receipt -> payment.setReceiptNumber(receipt.getCode()));
+                .ifPresent(receipt -> {
+                    payment.setReceiptNumber(receipt.getCode());
+                    payment.setPayerName(receipt.getPayerName());
+                });
     }
 
     private void validateDateRange(LocalDate fromDate, LocalDate toDate) {

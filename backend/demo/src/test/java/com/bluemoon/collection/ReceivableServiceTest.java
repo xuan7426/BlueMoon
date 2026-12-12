@@ -86,4 +86,40 @@ class ReceivableServiceTest {
                 new GenerateReceivablesRequest(10L, 20L, null, new BigDecimal("100000"))));
         verify(apartments, never()).findByStatusOrderByCodeAsc(any());
     }
+    @Test
+    void generate_skipsReceivablesAlreadyCreatedInsteadOfFailingWholeBatch() {
+        FeePeriod period = new FeePeriod();
+        period.setId(10L);
+        period.setStartDate(LocalDate.of(2026, 12, 1));
+        period.setPeriodType(FeePeriodType.DINH_KY);
+        period.setStatus("DANG_THU");
+        period.setName("Ky thang 12");
+
+        FeeType type = new FeeType();
+        type.setId(20L);
+        type.setName("Phi dich vu");
+        type.setMandatory(true);
+        type.setStatus("DANG_AP_DUNG");
+        type.setCalculationMethod("FIXED_AMOUNT");
+
+        Apartment apartment = new Apartment();
+        org.springframework.test.util.ReflectionTestUtils.setField(apartment, "id", 30L);
+        apartment.setCode("A-101");
+        apartment.setArea(new BigDecimal("70.00"));
+        apartment.setStatus(ApartmentStatus.ACTIVE);
+
+        FeePrice price = new FeePrice();
+        price.setAmount(new BigDecimal("100000"));
+        when(periods.findById(10L)).thenReturn(Optional.of(period));
+        when(feeTypes.findById(20L)).thenReturn(Optional.of(type));
+        when(apartments.findByStatusOrderByCodeAsc(ApartmentStatus.ACTIVE)).thenReturn(List.of(apartment));
+        when(prices.findEffectivePrices(20L, period.getStartDate())).thenReturn(List.of(price));
+        when(receivables.existsByApartment_IdAndFeePeriod_IdAndFeeType_Id(30L, 10L, 20L)).thenReturn(true);
+
+        var result = service.generate(new GenerateReceivablesRequest(10L, 20L, null, null));
+
+        assertTrue(result.isEmpty());
+        verify(receivables, never()).save(any());
+    }
+
 }

@@ -36,6 +36,10 @@ public class FeePeriodService {
             );
         }
 
+        if (request.dueDate() != null && (request.dueDate().isBefore(request.startDate()) || request.dueDate().isAfter(request.endDate()))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Hạn thanh toán phải nằm trong khoảng thời gian kỳ thu");
+        }
+
         String code = request.code().trim();
         if (repository.existsByCode(code)) {
             throw new ResponseStatusException(
@@ -49,6 +53,7 @@ public class FeePeriodService {
         period.setName(request.name().trim());
         period.setStartDate(request.startDate());
         period.setEndDate(request.endDate());
+        period.setDueDate(request.dueDate());
         period.setPeriodType(request.periodType());
         period.setSuggestedAmount(request.periodType() == FeePeriodType.VAN_DONG ? request.suggestedAmount() : null);
         period.setStatus("MOI_TAO");
@@ -145,6 +150,7 @@ public class FeePeriodService {
                 period.getName(),
                 period.getStartDate(),
                 period.getEndDate(),
+                period.getDueDate(),
                 period.getPeriodType(),
                 period.getStatus(),
                 period.getSuggestedAmount()

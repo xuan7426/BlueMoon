@@ -49,7 +49,7 @@ export default function FeePeriodBillingPage() {
         feeService.listFees({ status: 'ACTIVE', size: 50 }),
       ]);
       setPeriods(perList || []);
-      const activeFees = (feeRes.content || []).filter((f) => f.status === 'ACTIVE');
+      const activeFees = (feeRes.content || []).filter((f) => f.status === 'ACTIVE' && f.mandatory !== false);
       setAvailableFees(activeFees);
       setSelectedFeeIds(activeFees.slice(0, 2).map((f) => f.id));
 
@@ -75,7 +75,7 @@ export default function FeePeriodBillingPage() {
     const refreshFees = async () => {
       try {
         const feeRes = await feeService.listFees({ status: 'ACTIVE', size: 50 });
-        setAvailableFees((feeRes.content || []).filter((f) => f.status === 'ACTIVE'));
+        setAvailableFees((feeRes.content || []).filter((f) => f.status === 'ACTIVE' && f.mandatory !== false));
       } catch {
         // ignore
       }
@@ -132,7 +132,11 @@ export default function FeePeriodBillingPage() {
     setProcessing(true);
     try {
       const res = await feeService.generateApartmentFees(selectedPeriodId, selectedFeeIds);
-      showToast(`Đã lập chính thức ${res.createdCount} khoản phí căn hộ!`);
+      if (res.createdCount > 0) {
+        showToast(`Đã lập chính thức ${res.createdCount} khoản phí căn hộ!`);
+      } else {
+        showToast('Các khoản phải thu đã được lập trước đó; không tạo trùng dữ liệu.', 'info');
+      }
       await loadOfficialForPeriod(selectedPeriodId);
     } catch (err) {
       showToast(err.message, 'error');

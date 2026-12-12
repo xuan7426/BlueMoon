@@ -247,7 +247,7 @@ export default function LoginPage() {
 
             {mockMode && (
               <p className="text-[11px] text-[#64748B]">
-                Gợi ý CCCD mẫu: <code>root_admin</code> → <code>001085001122</code> • <code>admin02</code> →{' '}
+                Gợi ý CCCD mẫu: <code>admin_root</code> → <code>001085001122</code> • <code>admin02</code> →{' '}
                 <code>001190002233</code>
               </p>
             )}

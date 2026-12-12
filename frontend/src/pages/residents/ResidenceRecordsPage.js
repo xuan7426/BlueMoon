@@ -62,7 +62,10 @@ export default function ResidenceRecordsPage() {
   const loadResidents = useCallback(async () => {
     try {
       const res = await residentService.listResidents({ page: 0, size: 300 });
-      setResidents((res.content || []).filter((r) => r.status !== 'CHUYEN_DI'));
+
+      const pageData = res?.data ?? res;
+      const residentList = Array.isArray(pageData?.content) ? pageData.content : [];
+      setResidents(residentList.filter((r) => r.status !== 'CHUYEN_DI'));
     } catch {
       // Secondary options
     }
@@ -79,7 +82,13 @@ export default function ResidenceRecordsPage() {
         page,
         size: PAGE_SIZE,
       });
-      setData(res);
+
+      const pageData = res?.data ?? res;
+      if (!pageData || !Array.isArray(pageData.content)) {
+        throw new Error('Dữ liệu hồ sơ tạm trú, tạm vắng không đúng định dạng.');
+      }
+
+      setData(pageData); // res -> pageData
     } catch (err) {
       setError(err.message || 'Không thể tải danh sách hồ sơ tạm trú, tạm vắng.');
     } finally {
@@ -274,7 +283,8 @@ export default function ResidenceRecordsPage() {
       <StateContainer
         loading={loading}
         error={error}
-        isEmpty={data.content.length === 0}
+        //isEmpty={data.content.length === 0}
+        isEmpty={!loading && (data.content?.length ?? 0) === 0}
         emptyTitle="Chưa có hồ sơ tạm trú, tạm vắng"
         emptyDescription="Không tìm thấy hồ sơ nào khớp với bộ lọc hiện tại."
         onRetry={fetchRecords}
@@ -407,6 +417,7 @@ export default function ResidenceRecordsPage() {
               Loại hình khai báo <span className="text-[#DC2626]">*</span>
             </label>
             <select
+              disabled={Boolean(editingRecord)}
               value={form.type}
               onChange={(e) => setForm((p) => ({ ...p, type: e.target.value }))}
               className="w-full h-9 px-3 text-xs border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:border-[#0D9488]"

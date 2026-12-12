@@ -2,18 +2,13 @@
 package com.bluemoon.statistics.repository;
 
 import com.bluemoon.collection.entity.Receivable;
+import com.bluemoon.collection.entity.ReceivableStatus;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-/**
- * Aggregate queries for mandatory receivables.
- *
- * V5 does not contain a mandatory_snapshot column. The mandatory flag is
- * therefore read from the related FeeType entity, matching the current schema.
- */
 public interface StatisticsRepository extends JpaRepository<Receivable, Long> {
 
     @Query("""
@@ -28,25 +23,59 @@ public interface StatisticsRepository extends JpaRepository<Receivable, Long> {
         where r.status <> com.bluemoon.collection.entity.ReceivableStatus.CANCELLED
           and (:fromDate is null or r.feePeriod.startDate >= :fromDate)
           and (:toDate is null or r.feePeriod.startDate <= :toDate)
+          and (:period is null or r.feePeriod.code = :period or r.feePeriod.name = :period)
+          and (:category is null or r.feeType.category = :category)
+          and (:status is null or r.status = :status)
         """)
-    Object[] overview(
+    List<Object[]> overview(
             @Param("fromDate") LocalDate fromDate,
-            @Param("toDate") LocalDate toDate
+            @Param("toDate") LocalDate toDate,
+            @Param("period") String period,
+            @Param("category") String category,
+            @Param("status") ReceivableStatus status
     );
 
     @Query("""
         select r.feeType.id, r.feeType.code, r.feeType.name,
-               sum(r.amountDue), sum(r.amountPaid), count(distinct r.apartment.id)
+               sum(r.amountDue), sum(r.amountPaid),
+               count(distinct r.apartment.id)
         from Receivable r
         where r.feeType.mandatory = true
           and r.status <> com.bluemoon.collection.entity.ReceivableStatus.CANCELLED
           and (:fromDate is null or r.feePeriod.startDate >= :fromDate)
           and (:toDate is null or r.feePeriod.startDate <= :toDate)
+          and (:period is null or r.feePeriod.code = :period or r.feePeriod.name = :period)
+          and (:category is null or r.feeType.category = :category)
+          and (:status is null or r.status = :status)
         group by r.feeType.id, r.feeType.code, r.feeType.name
         order by r.feeType.name
         """)
     List<Object[]> byFeeType(
             @Param("fromDate") LocalDate fromDate,
-            @Param("toDate") LocalDate toDate
+            @Param("toDate") LocalDate toDate,
+            @Param("period") String period,
+            @Param("category") String category,
+            @Param("status") ReceivableStatus status
+    );
+
+    @Query("""
+        select r.feePeriod.name, sum(r.amountDue), sum(r.amountPaid)
+        from Receivable r
+        where r.feeType.mandatory = true
+          and r.status <> com.bluemoon.collection.entity.ReceivableStatus.CANCELLED
+          and (:fromDate is null or r.feePeriod.startDate >= :fromDate)
+          and (:toDate is null or r.feePeriod.startDate <= :toDate)
+          and (:period is null or r.feePeriod.code = :period or r.feePeriod.name = :period)
+          and (:category is null or r.feeType.category = :category)
+          and (:status is null or r.status = :status)
+        group by r.feePeriod.id, r.feePeriod.name, r.feePeriod.startDate
+        order by r.feePeriod.startDate
+        """)
+    List<Object[]> byPeriod(
+            @Param("fromDate") LocalDate fromDate,
+            @Param("toDate") LocalDate toDate,
+            @Param("period") String period,
+            @Param("category") String category,
+            @Param("status") ReceivableStatus status
     );
 }

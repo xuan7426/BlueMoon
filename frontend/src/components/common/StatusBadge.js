@@ -9,7 +9,7 @@ const BADGE_STYLES = {
   COMPLETED: { bg: 'bg-[#ECFDF5]', text: 'text-[#059669]', dot: 'bg-[#059669]', label: 'COMPLETED' },
   SUCCESS: { bg: 'bg-[#ECFDF5]', text: 'text-[#059669]', dot: 'bg-[#059669]', label: 'THÀNH CÔNG' },
   OPEN: { bg: 'bg-[#F0FDFA]', text: 'text-[#0D9488]', dot: 'bg-[#0D9488]', label: 'OPEN' },
-  ROOT_ADMIN: { bg: 'bg-[#F0FDFA]', text: 'text-[#0D9488]', dot: null, label: 'ROOT_ADMIN' },
+  ADMIN_ROOT: { bg: 'bg-[#F0FDFA]', text: 'text-[#0D9488]', dot: null, label: 'ADMIN_ROOT' },
   ADMIN: { bg: 'bg-slate-100', text: 'text-[#475569]', dot: null, label: 'ADMIN' },
   TAM_TRU: { bg: 'bg-[#F0FDFA]', text: 'text-[#0D9488]', dot: 'bg-[#0D9488]', label: 'Tạm trú' },
   TEMPORARY_RESIDENCE: { bg: 'bg-[#F0FDFA]', text: 'text-[#0D9488]', dot: null, label: 'Tạm trú' },

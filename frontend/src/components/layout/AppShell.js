@@ -75,7 +75,7 @@ const NAV_GROUPS = [
         to: '/admin-accounts',
         label: 'Tài khoản Admin',
         icon: UserCog,
-        roles: ['ROOT_ADMIN'],
+        roles: ['ADMIN_ROOT'],
       },
       { to: '/succession', label: 'Kế nhiệm RootAdmin', icon: ShieldCheck },
     ],

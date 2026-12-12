@@ -45,7 +45,7 @@ const INITIAL_FORM = {
   floor: '',
   area: '',
   type: '2 Phòng ngủ',
-  status: 'NOT_IN_USE',
+  status: 'INACTIVE',
 };
 
 const DETAIL_TABS = [
@@ -170,7 +170,7 @@ export default function ApartmentsPage() {
       floor: String(apt.floor ?? ''),
       area: String(apt.area ?? ''),
       type: apt.type || '2 Phòng ngủ',
-      status: apt.status || 'IN_USE',
+      status: apt.status || 'ACTIVE',
     });
     setFormOpen(true);
     try {
@@ -181,7 +181,7 @@ export default function ApartmentsPage() {
         floor: String(fresh.floor ?? ''),
         area: String(fresh.area ?? ''),
         type: fresh.type || '2 Phòng ngủ',
-        status: fresh.status || 'IN_USE',
+        status: fresh.status || 'ACTIVE',
       });
     } catch {
       // Keep row snapshot if refresh fails
@@ -207,17 +207,25 @@ export default function ApartmentsPage() {
 
     setSubmitting(true);
     try {
-      const payload = {
-        code: form.code.trim().toUpperCase(),
-        name: form.name.trim(),
-        floor: floorNum,
-        area: areaNum,
-        type: form.type,
-        status: form.status,
-      };
+      const payload = editingApt
+        ? {
+            unitNumber: form.name.trim() || form.code.trim().toUpperCase(),
+            floor: floorNum,
+            area: areaNum,
+            type: form.type,
+            status: form.status,
+          }
+        : {
+            code: form.code.trim().toUpperCase(),
+            unitNumber: form.name.trim() || form.code.trim().toUpperCase(),
+            floor: floorNum,
+            area: areaNum,
+            type: form.type,
+            status: form.status,
+          };
       if (editingApt) {
         await apartmentService.updateApartment(editingApt.id, payload);
-        showToast(`Đã cập nhật thông tin căn hộ ${payload.code}.`);
+        showToast(`Đã cập nhật thông tin căn hộ ${editingApt.code}.`);
       } else {
         await apartmentService.createApartment(payload);
         showToast(`Đã tạo mới căn hộ ${payload.code}.`);
@@ -330,8 +338,8 @@ export default function ApartmentsPage() {
               className="w-full h-9 px-3 text-xs bg-[#F8FAFC] border border-[#E2E8F0] rounded-[8px] focus:bg-white focus:outline-none focus:border-[#0D9488]"
             >
               <option value="">Tất cả trạng thái</option>
-              <option value="IN_USE">Đang sử dụng</option>
-              <option value="NOT_IN_USE">Chưa sử dụng</option>
+              <option value="ACTIVE">Đang sử dụng</option>
+              <option value="INACTIVE">Chưa sử dụng</option>
             </select>
           </div>
 
@@ -536,8 +544,8 @@ export default function ApartmentsPage() {
                 onChange={(e) => setForm((p) => ({ ...p, status: e.target.value }))}
                 className="w-full h-9 px-3 text-xs border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:border-[#0D9488]"
               >
-                <option value="IN_USE">Đang sử dụng</option>
-                <option value="NOT_IN_USE">Chưa sử dụng</option>
+                <option value="ACTIVE">Đang sử dụng</option>
+                <option value="INACTIVE">Chưa sử dụng</option>
               </select>
             </div>
           </div>
@@ -636,7 +644,7 @@ export default function ApartmentsPage() {
                 <div className="p-3 rounded-[8px] bg-[#F8FAFC] border border-[#E2E8F0]">
                   <span className="text-[#64748B] block">Tên căn hộ</span>
                   <span className="font-semibold text-[#0F172A] mt-1 block">
-                    {detailData.apartment.name}
+                    {detailData.apartment.name || detailData.apartment.unitNumber || `Căn hộ ${detailData.apartment.code}`}
                   </span>
                 </div>
                 <div className="p-3 rounded-[8px] bg-[#F8FAFC] border border-[#E2E8F0]">
@@ -716,18 +724,18 @@ export default function ApartmentsPage() {
                             <td className="py-2.5 px-3 font-semibold text-[#0F172A]">
                               {r.fullName}
                               <span className="block font-normal text-[#64748B]">
-                                {r.gender} • {formatDate(r.dob)}
+                                {r.gender ? `${r.gender} • ` : ''}{formatDate(r.dob || r.since)}
                               </span>
                             </td>
-                            <td className="py-2.5 px-3">{r.relationship}</td>
+                            <td className="py-2.5 px-3">{r.relationship || r.relationToHead || '—'}</td>
                             <td className="py-2.5 px-3 tabular-nums">
-                              {r.cccd || '—'}
+                              {r.cccd || 'Chưa có dữ liệu'}
                               <span className="block text-[#64748B]">{r.phone || '—'}</span>
                             </td>
                             <td className="py-2.5 px-3">
                               <StatusBadge
                                 status={r.status}
-                                label={RESIDENT_STATUS_LABELS[r.status] || r.status}
+                                label={RESIDENT_STATUS_LABELS[r.status] || (r.status === 'CURRENT' ? 'Đang cư trú' : r.status || '—')}
                               />
                             </td>
                           </tr>
@@ -744,7 +752,7 @@ export default function ApartmentsPage() {
               <div className="space-y-3">
                 {detailData.vehicles.length === 0 ? (
                   <div className="p-6 text-center text-xs text-[#64748B] border border-dashed border-[#E2E8F0] rounded-[10px]">
-                    Căn hộ chưa đăng ký phương tiện nào.
+                    API căn hộ hiện chưa cung cấp dữ liệu phương tiện.
                   </div>
                 ) : (
                   <div className="border border-[#E2E8F0] rounded-[10px] overflow-hidden">
@@ -784,7 +792,11 @@ export default function ApartmentsPage() {
             )}
 
             {/* Tab 4: Finance & Payments */}
-            {activeTab === 'finance' && (
+            {activeTab === 'finance' && detailData.finance.unavailable ? (
+              <div className="p-6 text-center text-xs text-[#64748B] border border-dashed border-[#E2E8F0] rounded-[10px]">
+                API chi tiết căn hộ hiện chưa cung cấp dữ liệu khoản thu và lịch sử thanh toán.
+              </div>
+            ) : activeTab === 'finance' && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="p-3 rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0]">

@@ -13,10 +13,11 @@ public record CreateFeePeriodRequest(
         @NotBlank @Size(max = 100) String name,
         @NotNull LocalDate startDate,
         @NotNull LocalDate endDate,
+        LocalDate dueDate,
         @NotNull FeePeriodType periodType,
         @DecimalMin("0.00") BigDecimal suggestedAmount
 ) {
     public CreateFeePeriodRequest(String code, String name, LocalDate startDate, LocalDate endDate, FeePeriodType periodType) {
-        this(code, name, startDate, endDate, periodType, null);
+        this(code, name, startDate, endDate, null, periodType, null);
     }
 }

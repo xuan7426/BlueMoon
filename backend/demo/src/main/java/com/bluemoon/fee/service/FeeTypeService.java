@@ -19,6 +19,9 @@ import com.bluemoon.fee.repository.FeeTypeRepository;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.springframework.data.jpa.domain.Specification;
+import java.util.ArrayList;
+
 @Service
 @Transactional
 public class FeeTypeService {
@@ -83,16 +86,47 @@ public class FeeTypeService {
             String status,
             Boolean mandatory
     ) {
-        return types.search(
-                        normalize(code),
-                        normalize(name),
-                        normalize(category),
-                        normalize(status),
-                        mandatory
-                )
-                .stream()
-                .map(mapper::toResponse)
-                .toList();
+        Specification<FeeType> spec = (root, query, cb) -> {
+            List<jakarta.persistence.criteria.Predicate> predicates =
+                new ArrayList<>();
+            if (code != null && !code.isBlank()) {
+                predicates.add(
+                    cb.like(
+                        cb.lower(root.get("code")),
+                        "%" + code.trim().toLowerCase() + "%"
+                    )
+                );
+            }
+            if (name != null && !name.isBlank()) {
+                predicates.add(
+                    cb.like(
+                        cb.lower(root.get("name")),
+                        "%" + name.trim().toLowerCase() + "%"
+                    )
+                );
+            }
+            if (category != null && !category.isBlank()) {
+                predicates.add(
+                    cb.equal(root.get("category"), category.trim())
+                );
+            }
+            if (status != null && !status.isBlank()) {
+                predicates.add(
+                        cb.equal(root.get("status"), status.trim())
+                );
+            }
+            if (mandatory != null) {
+                predicates.add(
+                    cb.equal(root.get("mandatory"), mandatory)
+                );
+            }
+            query.orderBy(cb.desc(root.get("id")));
+
+            return cb.and(predicates.toArray(
+                new jakarta.persistence.criteria.Predicate[0]
+            ));
+        };
+        return types.findAll(spec).stream().map(mapper::toResponse).toList();
     }
 
     @Transactional(readOnly = true)

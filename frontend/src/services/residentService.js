@@ -4,6 +4,14 @@ import { getMockDb, saveMockDb } from './mockDatabase';
 
 const delay = (ms = 200) => new Promise((r) => setTimeout(r, ms));
 
+const mapResidenceRecord = (record) => record ? ({
+  ...record,
+  id: record.id,
+  type: record.type === 'TAM_TRU' ? 'TEMPORARY_RESIDENCE' : record.type === 'TAM_VANG' ? 'TEMPORARY_ABSENCE' : record.type,
+  apartmentCode: record.currentApartmentCode ?? record.apartmentCode ?? '',
+  status: record.status === 'ENDED' ? 'CANCELLED' : record.status,
+}) : record;
+
 const syncApartmentOwner = (db, apartmentCode) => {
   const aptIdx = (db.apartments || []).findIndex((a) => a.code === apartmentCode);
   if (aptIdx === -1) return;
@@ -264,7 +272,24 @@ export const residentService = {
   // UC19: GET /residence-records
   async listResidenceRecords(params = {}) {
     if (!isMockMode()) {
-      return request(`/residence-records${buildQueryString(params)}`);
+      const query = {
+        residentId: params.residentId,
+        apartmentId: params.apartmentId,
+        type: params.type ? (params.type === 'TEMPORARY_RESIDENCE' ? 'TAM_TRU' : params.type === 'TEMPORARY_ABSENCE' ? 'TAM_VANG' : params.type) : undefined,
+        status: params.status === 'CANCELLED' ? 'ENDED' : (params.status === 'EXPIRED' ? undefined : undefined),
+        page: 0,
+        size: 100,
+      };
+      const response = await request(`/residence-records${buildQueryString(query)}`);
+      const data = response?.data ?? response;
+      if (!data?.content) return data;
+      let content = data.content.map(mapResidenceRecord);
+      const keyword = (params.keyword || '').trim().toLowerCase();
+      if (keyword) content = content.filter((record) => `${record.id} ${record.residentName || ''} ${record.apartmentCode || ''}`.toLowerCase().includes(keyword));
+      if (params.status === 'EXPIRED') content = content.filter((record) => record.expired);
+      else if (params.status === 'ACTIVE') content = content.filter((record) => record.status === 'ACTIVE' && !record.expired);
+      else if (params.status === 'CANCELLED') content = content.filter((record) => record.status === 'CANCELLED');
+      return paginateList(content, params.page || 0, params.size || 10);
     }
     await delay();
     const db = getMockDb();
@@ -289,7 +314,8 @@ export const residentService = {
   // UC19: GET /residence-records/{recordId}
   async getResidenceRecordDetail(recordId) {
     if (!isMockMode()) {
-      return request(`/residence-records/${recordId}`);
+      const response = await request(`/residence-records/${recordId}`);
+      return mapResidenceRecord(response?.data ?? response);
     }
     await delay(140);
     const rec = (getMockDb().residenceRecords || []).find((r) => r.id === recordId);
@@ -300,10 +326,18 @@ export const residentService = {
   // UC19: POST /residence-records
   async createResidenceRecord(payload) {
     if (!isMockMode()) {
-      return request('/residence-records', {
+      const response = await request('/residence-records', {
         method: 'POST',
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          residentId: Number(payload.residentId),
+          type: payload.type === 'TEMPORARY_RESIDENCE' ? 'TAM_TRU' : payload.type === 'TEMPORARY_ABSENCE' ? 'TAM_VANG' : payload.type,
+          startDate: payload.startDate,
+          endDate: payload.endDate || null,
+          address: payload.address?.trim() || null,
+          reason: payload.reason?.trim() || null,
+        }),
       });
+      return mapResidenceRecord(response?.data ?? response);
     }
     await delay();
     const db = getMockDb();
@@ -337,10 +371,16 @@ export const residentService = {
   // UC19: PATCH /residence-records/{recordId}
   async updateResidenceRecord(recordId, payload) {
     if (!isMockMode()) {
-      return request(`/residence-records/${recordId}`, {
-        method: 'PATCH',
-        body: JSON.stringify(payload),
+      const response = await request(`/residence-records/${recordId}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          startDate: payload.startDate,
+          endDate: payload.endDate || null,
+          address: payload.address?.trim() || null,
+          reason: payload.reason?.trim() || null,
+        }),
       });
+      return mapResidenceRecord(response?.data ?? response);
     }
     await delay();
     const db = getMockDb();
@@ -369,7 +409,8 @@ export const residentService = {
   // UC19: DELETE /residence-records/{recordId}
   async cancelResidenceRecord(recordId) {
     if (!isMockMode()) {
-      return request(`/residence-records/${recordId}`, { method: 'DELETE' });
+      const response = await request(`/residence-records/${recordId}/end`, { method: 'PUT' });
+      return mapResidenceRecord(response?.data ?? response);
     }
     await delay();
     const db = getMockDb();

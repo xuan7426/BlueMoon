@@ -36,18 +36,46 @@ const RELATIONSHIP_OPTIONS = [
 
 const getToday = () => new Date().toISOString().slice(0, 10);
 
+// Backend ResidentResponse trả thông tin căn hộ trong currentApartment,
+// trong khi giao diện cũ sử dụng apartmentCode/relationship ở cấp cao nhất.
+const normalizeResident = (resident = {}) => {
+  const currentApartment = resident.currentApartment || {};
+  return {
+    ...resident,
+    apartmentId: resident.apartmentId ?? currentApartment.apartmentId ?? null,
+    apartmentCode: resident.apartmentCode ?? currentApartment.apartmentCode ?? '',
+    relationship: resident.relationship ?? currentApartment.relationToHead ?? '',
+    isOwner: resident.isOwner ?? Boolean(currentApartment.headOfHousehold),
+    hasCurrentApartment: Boolean(
+      currentApartment.apartmentId ??
+      currentApartment.apartmentCode ??
+      (resident.apartmentCode &&
+        !['CHUYEN_DI', 'MOVED_OUT', 'INACTIVE'].includes(resident.status))
+    ),
+  };
+};
+
+const getPageContent = (response) => {
+  // Hỗ trợ cả PageResponse trực tiếp và ApiResponse<PageResponse>.
+  let value = response;
+  for (let depth = 0; depth < 3 && value && !Array.isArray(value.content); depth += 1) {
+    value = value.data;
+  }
+  return Array.isArray(value?.content) ? value.content : [];
+};
+
 const createInitialForm = (apartmentCode = '') => ({
   apartmentCode,
-  changeType: 'INCREASE',
+  type: 'TANG_NHAN_KHAU',
   increaseMode: 'NEW',
   residentId: '',
   newResidentName: '',
   newResidentDob: '',
-  newResidentGender: 'Nam',
+  newResidentGender: 'MALE',
   newResidentCccd: '',
   newResidentPhone: '',
   newRelationship: 'Thành viên',
-  changeDate: getToday(),
+  occurredOn: getToday(),
   reason: '',
 });
 
@@ -87,12 +115,14 @@ export default function ResidentChangesPage() {
         apartmentService.listApartments({ page: 0, size: 200 }),
         residentService.listResidents({ page: 0, size: 300 }),
       ]);
-      const aptList = aptRes.content || [];
+
+      const aptList = getPageContent(aptRes);
+      const residentList = getPageContent(resRes).map(normalizeResident);
       setApartments(aptList);
-      setAllResidents(resRes.content || []);
+      setAllResidents(residentList);
       setSelectedApartment((prev) => prev || aptList[0]?.code || '');
-    } catch {
-      // Secondary loads
+    } catch (err) {
+      console.error('Không thể tải dữ liệu căn hộ và cư dân:', err);
     }
   }, []);
 
@@ -108,7 +138,14 @@ export default function ResidentChangesPage() {
         page: 0,
         size: 100,
       });
-      setApartmentResidents((res.content || []).filter((r) => r.status !== 'CHUYEN_DI'));
+
+      const residents = getPageContent(res).map(normalizeResident);
+      setApartmentResidents(
+        residents.filter((r) =>
+          !['CHUYEN_DI', 'MOVED_OUT', 'INACTIVE'].includes(r.status) &&
+          r.apartmentCode === aptCode
+        )
+      );
     } catch {
       setApartmentResidents([]);
     } finally {
@@ -123,11 +160,19 @@ export default function ResidentChangesPage() {
       const res = await residentService.listResidentChanges({
         keyword,
         apartmentCode: filterApartment,
-        changeType: filterType,
+        type: filterType,
         page,
         size: PAGE_SIZE,
       });
-      setHistoryData(res);
+
+      //thêm code
+      const pageData = res?.data ?? res;
+      if (!pageData || !Array.isArray(pageData.content)) {
+        throw new Error('Dữ liệu lịch sử biến động không đúng định dạng.');
+      }
+      // hết
+
+      setHistoryData(pageData); // res -> pageData
     } catch (err) {
       setError(err.message || 'Không thể tải lịch sử biến động nhân khẩu.');
     } finally {
@@ -152,10 +197,27 @@ export default function ResidentChangesPage() {
       setFormAptResidents([]);
       return;
     }
-    const activeInApt = allResidents.filter(
-      (r) => r.apartmentCode === form.apartmentCode && r.status !== 'CHUYEN_DI'
-    );
-    setFormAptResidents(activeInApt);
+    let cancelled = false;
+    residentService
+      .listResidents({ apartmentCode: form.apartmentCode, page: 0, size: 100 })
+      .then((response) => {
+        if (cancelled) return;
+        const residents = getPageContent(response)
+          .map(normalizeResident)
+          .filter((resident) =>
+            !['CHUYEN_DI', 'MOVED_OUT', 'INACTIVE'].includes(resident.status) &&
+            resident.apartmentCode === form.apartmentCode
+          );
+        setFormAptResidents(residents);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        console.error('Không thể tải cư dân thuộc căn hộ:', err);
+        setFormAptResidents([]);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [modalOpen, form.apartmentCode, allResidents]);
 
   const handleOpenModal = () => {
@@ -176,12 +238,12 @@ export default function ResidentChangesPage() {
       showToast('Vui lòng chọn căn hộ.', 'error');
       return;
     }
-    if (!form.changeDate || !form.reason.trim()) {
+    if (!form.occurredOn || !form.reason.trim()) {
       showToast('Vui lòng nhập ngày biến động và lý do.', 'error');
       return;
     }
 
-    if (form.changeType === 'INCREASE') {
+    if (form.type === 'TANG_NHAN_KHAU') {
       if (form.increaseMode === 'EXISTING' && !form.residentId) {
         showToast('Vui lòng chọn cư dân chuyển đến căn hộ.', 'error');
         return;
@@ -198,14 +260,15 @@ export default function ResidentChangesPage() {
     setSubmitting(true);
     try {
       const payload = {
-        apartmentCode: form.apartmentCode,
-        changeType: form.changeType,
-        changeDate: form.changeDate,
+        apartmentId: form.apartmentCode,
+        type: form.type,
+        occurredOn: form.occurredOn,
         reason: form.reason.trim(),
       };
 
-      if (form.changeType === 'INCREASE') {
-        payload.newRelationship = form.newRelationship;
+      if (form.type === 'TANG_NHAN_KHAU') {
+        payload.relationToHead = form.relationToHead;
+        payload.headOfHousehold = form.headOfHousehold === "Chủ hộ";
         if (form.increaseMode === 'EXISTING') {
           payload.residentId = form.residentId;
         } else {
@@ -217,7 +280,7 @@ export default function ResidentChangesPage() {
         }
       } else {
         payload.residentId = form.residentId;
-        if (form.changeType === 'RELATIONSHIP_CHANGE') {
+        if (form.type === 'THAY_DOI_THONG_TIN') {
           payload.newRelationship = form.newRelationship;
         }
       }
@@ -239,7 +302,7 @@ export default function ResidentChangesPage() {
 
   const hasFilters = Boolean(keyword || filterApartment || filterType);
   const existingCandidates = allResidents.filter(
-    (r) => r.apartmentCode !== form.apartmentCode || r.status === 'CHUYEN_DI'
+    (r) => !r.hasCurrentApartment && r.status !== 'INACTIVE'
   );
 
   return (
@@ -367,9 +430,9 @@ export default function ResidentChangesPage() {
               className="w-full h-9 px-3 text-xs bg-[#F8FAFC] border border-[#E2E8F0] rounded-[8px] focus:bg-white focus:outline-none focus:border-[#0D9488]"
             >
               <option value="">Tất cả loại biến động</option>
-              <option value="INCREASE">Tăng nhân khẩu</option>
-              <option value="DECREASE">Giảm nhân khẩu</option>
-              <option value="RELATIONSHIP_CHANGE">Thay đổi quan hệ</option>
+              <option value="TANG_NHAN_KHAU">Tăng nhân khẩu</option>
+              <option value="GIAM_NHAN_KHAU">Giảm nhân khẩu</option>
+              <option value="THAY_DOI_THONG_TIN">Thay đổi quan hệ</option>
             </select>
           </div>
 
@@ -386,7 +449,8 @@ export default function ResidentChangesPage() {
       <StateContainer
         loading={loading}
         error={error}
-        isEmpty={historyData.content.length === 0}
+        //isEmpty={historyData.content.length === 0}
+        isEmpty={!loading && (historyData.content?.length ?? 0) === 0}
         emptyTitle="Chưa có biến động nhân khẩu nào"
         emptyDescription="Không có bản ghi biến động nhân khẩu phù hợp với bộ lọc hiện tại."
         onRetry={fetchChanges}
@@ -420,12 +484,12 @@ export default function ResidentChangesPage() {
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <StatusBadge
-                        status={item.changeType}
-                        label={RESIDENT_CHANGE_TYPE_LABELS[item.changeType] || item.changeType}
+                        status={item.type}
+                        label={RESIDENT_CHANGE_TYPE_LABELS[item.type] || item.type}
                       />
                     </td>
                     <td className="py-3.5 px-4 text-xs text-[#334155] tabular-nums text-center whitespace-nowrap">
-                      {formatDate(item.changeDate)}
+                      {formatDate(item.occurredOn)}
                     </td>
                     <td className="py-3.5 px-5 max-w-xs">
                       <p className="text-xs text-[#0F172A]">{item.reason}</p>
@@ -485,24 +549,24 @@ export default function ResidentChangesPage() {
                 Loại biến động <span className="text-[#DC2626]">*</span>
               </label>
               <select
-                value={form.changeType}
+                value={form.type}
                 onChange={(e) =>
                   setForm((p) => ({
                     ...p,
-                    changeType: e.target.value,
+                    type: e.target.value,
                     residentId: '',
                   }))
                 }
                 className="w-full h-9 px-3 text-xs border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:border-[#0D9488]"
               >
-                <option value="INCREASE">Tăng nhân khẩu (Chuyển đến)</option>
-                <option value="DECREASE">Giảm nhân khẩu (Chuyển đi)</option>
-                <option value="RELATIONSHIP_CHANGE">Thay đổi quan hệ chủ hộ</option>
+                <option value="TANG_NHAN_KHAU">Tăng nhân khẩu (Chuyển đến)</option>
+                <option value="CHUYEN_DI">Giảm nhân khẩu (Chuyển đi)</option>
+                <option value="THAY_DOI_THONG_TIN">Thay đổi quan hệ chủ hộ</option>
               </select>
             </div>
           </div>
 
-          {form.changeType === 'INCREASE' ? (
+          {form.type === 'TANG_NHAN_KHAU' ? (
             <div className="p-3.5 rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0] space-y-3">
               <div className="flex items-center gap-4 text-xs">
                 <label className="inline-flex items-center gap-1.5 cursor-pointer font-medium text-[#0F172A]">
@@ -569,9 +633,9 @@ export default function ResidentChangesPage() {
                       onChange={(e) => setForm((p) => ({ ...p, newResidentGender: e.target.value }))}
                       className="w-full h-9 px-3 text-xs bg-white border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:border-[#0D9488]"
                     >
-                      <option value="Nam">Nam</option>
-                      <option value="Nữ">Nữ</option>
-                      <option value="Khác">Khác</option>
+                      <option value="MALE">Nam</option>
+                      <option value="FEMALE">Nữ</option>
+                      <option value="Khác">OTHER</option>
                     </select>
                   </div>
                   <div>
@@ -635,7 +699,7 @@ export default function ResidentChangesPage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div className={form.changeType === 'DECREASE' ? 'sm:col-span-2' : ''}>
+              <div className={['CHUYEN_DI', 'GIAM_NHAN_KHAU'].includes(form.type) ? 'sm:col-span-2' : ''}>
                 <label className="block text-xs font-semibold text-[#334155] mb-1">
                   Cư dân trong căn hộ {form.apartmentCode} <span className="text-[#DC2626]">*</span>
                 </label>
@@ -654,7 +718,7 @@ export default function ResidentChangesPage() {
                 </select>
               </div>
 
-              {form.changeType === 'RELATIONSHIP_CHANGE' && (
+              {form.type === 'THAY_DOI_THONG_TIN' && (
                 <div>
                   <label className="block text-xs font-semibold text-[#334155] mb-1">
                     Quan hệ mới với chủ hộ <span className="text-[#DC2626]">*</span>
@@ -683,8 +747,8 @@ export default function ResidentChangesPage() {
               <input
                 type="date"
                 required
-                value={form.changeDate}
-                onChange={(e) => setForm((p) => ({ ...p, changeDate: e.target.value }))}
+                value={form.occurredOn}
+                onChange={(e) => setForm((p) => ({ ...p, occurredOn: e.target.value }))}
                 className="w-full h-9 px-3 text-xs border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:border-[#0D9488]"
               />
             </div>

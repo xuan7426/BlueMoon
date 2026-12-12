@@ -16,7 +16,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/fee-types")
+@RequestMapping("/api/fees")
 public class FeeTypeController {
 
     private final FeeTypeService service;

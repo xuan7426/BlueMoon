@@ -142,7 +142,7 @@ export default function FeeStatisticsPage() {
                   {formatVND(overview.totalAmountDue)}
                 </div>
                 <div className="text-xs text-[#64748B] mt-1.5">
-                  Tổng <span className="font-semibold text-[#0F172A]">{overview.completedApartments + overview.indebtedApartments}</span> căn hộ phát sinh phí
+                  Tổng <span className="font-semibold text-[#0F172A]">{overview.completedApartments + overview.indebtedApartments}</span> khoản phải thu
                 </div>
               </div>
 
@@ -157,7 +157,7 @@ export default function FeeStatisticsPage() {
                   {formatVND(overview.totalAmountPaid)}
                 </div>
                 <div className="text-xs text-[#059669] mt-1.5">
-                  {overview.completedApartments} căn hộ hoàn thành 100%
+                  {overview.completedApartments} khoản đã thanh toán
                 </div>
               </div>
 
@@ -172,7 +172,7 @@ export default function FeeStatisticsPage() {
                   {formatVND(overview.totalRemainingAmount)}
                 </div>
                 <div className="text-xs text-[#64748B] mt-1.5">
-                  <span className="font-semibold text-[#0F172A]">{overview.indebtedApartments}</span> căn hộ còn công nợ
+                  <span className="font-semibold text-[#0F172A]">{overview.indebtedApartments}</span> khoản còn công nợ
                 </div>
               </div>
 
@@ -212,7 +212,11 @@ export default function FeeStatisticsPage() {
                 </div>
 
                 <div className="h-56 flex items-end justify-between gap-3 pt-4 pb-2 px-2 border-b border-[#E2E8F0]">
-                  {byPeriod.map((p) => {
+                  {byPeriod.length === 0 ? (
+                    <div className="w-full h-full flex items-center justify-center text-sm text-[#94A3B8]">
+                      Chưa có dữ liệu thu phí theo kỳ.
+                    </div>
+                  ) : byPeriod.map((p) => {
                     const dueH = Math.max(8, Math.round((p.amountDue / maxPeriodValue) * 100));
                     const paidH = Math.max(8, Math.round((p.amountPaid / maxPeriodValue) * 100));
                     return (
@@ -332,7 +336,12 @@ export default function FeeStatisticsPage() {
                 <h2 className="text-[15px] font-semibold text-[#0F172A]">Xu hướng tỷ lệ thu phí theo thời gian</h2>
                 <p className="text-xs text-[#64748B] mt-0.5 mb-4">Biểu đồ đường (%) hoàn thành thu phí qua các kỳ</p>
 
-                <svg viewBox="0 0 340 140" className="w-full h-44">
+                {linePoints.length === 0 && (
+                  <p className="py-12 text-center text-sm text-[#94A3B8]">
+                    Chưa có dữ liệu để thể hiện xu hướng thu phí.
+                  </p>
+                )}
+                <svg viewBox="0 0 340 140" className={`w-full h-44 ${linePoints.length === 0 ? 'hidden' : ''}`}>
                   <line x1="25" y1="25" x2="320" y2="25" stroke="#F1F5F9" strokeWidth="1" />
                   <line x1="25" y1="68" x2="320" y2="68" stroke="#F1F5F9" strokeWidth="1" />
                   <line x1="25" y1="110" x2="320" y2="110" stroke="#E2E8F0" strokeWidth="1" />
@@ -378,6 +387,13 @@ export default function FeeStatisticsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#F1F5F9]">
+                      {byType.length === 0 && (
+                        <tr>
+                          <td colSpan={6} className="py-8 px-6 text-center text-sm text-[#94A3B8]">
+                            Chưa có dữ liệu thống kê theo loại khoản thu.
+                          </td>
+                        </tr>
+                      )}
                       {byType.map((row) => (
                         <tr key={row.name} className="hover:bg-[#F0FDFA]/50 transition">
                           <td className="py-3.5 px-6 font-medium text-[#0F172A]">{row.name}</td>

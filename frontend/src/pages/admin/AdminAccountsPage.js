@@ -15,6 +15,7 @@ const PAGE_SIZE = 10;
 const EMPTY_FORM = {
   username: '',
   password: '',
+  confirmPassword: '',
   fullName: '',
   email: '',
   phone: '',
@@ -24,7 +25,7 @@ const EMPTY_FORM = {
 
 export default function AdminAccountsPage() {
   const { showToast, currentUser, refreshCurrentUser } = useApp();
-  const isRootAdmin = currentUser?.role === 'ROOT_ADMIN';
+  const isRootAdmin = currentUser?.role === 'ADMIN_ROOT';
 
   const [accounts, setAccounts] = useState([]);
   const [pagination, setPagination] = useState({ page: 0, size: PAGE_SIZE, totalElements: 0, totalPages: 1 });
@@ -73,12 +74,13 @@ export default function AdminAccountsPage() {
         ...filters,
         size: PAGE_SIZE,
       });
-      setAccounts(res.content || []);
+      const pageData = res?.data ?? res; // thêm code
+      setAccounts(pageData?.content || []);
       setPagination({
-        page: res.page || 0,
-        size: res.size || PAGE_SIZE,
-        totalElements: res.totalElements || 0,
-        totalPages: res.totalPages || 1,
+        page: pageData?.page || pageData?.number || 0,
+        size: pageData?.size || PAGE_SIZE,
+        totalElements: pageData?.totalElements || 0,
+        totalPages: pageData?.totalPages || 1,
       });
     } catch (err) {
       setError(err.message || 'Không thể tải danh sách tài khoản.');
@@ -99,7 +101,7 @@ export default function AdminAccountsPage() {
         </div>
         <h2 className="text-base font-semibold text-[#0F172A]">Không có quyền truy cập</h2>
         <p className="text-sm text-[#64748B] max-w-md mt-1">
-          Chức năng quản lý danh sách, tạo và vô hiệu hóa tài khoản Admin chỉ dành cho vai trò ROOT_ADMIN.
+          Chức năng quản lý danh sách, tạo và vô hiệu hóa tài khoản Admin chỉ dành cho vai trò ADMIN_ROOT.
         </p>
       </div>
     );
@@ -114,21 +116,45 @@ export default function AdminAccountsPage() {
   const handleCreateAccount = async (e) => {
     e.preventDefault();
     setFormError('');
-    if (
-      !formData.username.trim() ||
-      !formData.password ||
-      !formData.fullName.trim() ||
-      !formData.cccd.trim()
-    ) {
+
+    const username = formData.username.trim();
+    const fullName = formData.fullName.trim();
+    const cccd = formData.cccd.trim();
+
+    if (!username || !formData.password || !fullName || !cccd) {
       setFormError('Vui lòng nhập đầy đủ Username, Password, Họ tên và số CCCD.');
+      return;
+    }
+    if(
+      formData.password.length < 8 ||
+      formData.password.length > 64
+    )
+    {
+      setFormError('Mật khẩu phải từ 8 đến 64 ký tự.');
+      return;
+    }
+    
+    if(formData.password !== formData.confirmPassword){
+      setFormError('Mật khẩu xác nhận không khớp.');
+      return;
+    }
+
+    if (!/^\d{12}$/.test(cccd)) {
+      setFormError('Số CCCD phải gồm đúng 12 chữ số.');
       return;
     }
 
     setSubmitting(true);
     try {
-      await adminSuccessionService.createAdminAccount(formData);
+      await adminSuccessionService.createAdminAccount({
+        ...formData,
+        username,
+        fullName,
+        cccd,
+      });
       showToast(`Đã tạo tài khoản Admin "${formData.username.trim()}" thành công!`);
       setCreateOpen(false);
+      setFormData(EMPTY_FORM); // thêm code
       if (filters.page !== 0) {
         setFilters((f) => ({ ...f, page: 0 }));
       } else {
@@ -261,7 +287,7 @@ export default function AdminAccountsPage() {
           className="h-9 px-3 text-sm bg-white border border-[#E2E8F0] rounded-[8px]"
         >
           <option value="">Tất cả vai trò</option>
-          <option value="ROOT_ADMIN">ROOT_ADMIN</option>
+          <option value="ADMIN_ROOT">ADMIN_ROOT</option>
           <option value="ADMIN">ADMIN</option>
         </select>
         <select
@@ -438,6 +464,27 @@ export default function AdminAccountsPage() {
                 value={formData.password}
                 onChange={(e) => setFormData((d) => ({ ...d, password: e.target.value }))}
                 placeholder="Nhập mật khẩu..."
+                className="w-full h-9 px-3 text-sm border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:border-[#0D9488]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#0F172A] mb-1">
+                Xác nhận mật khẩu <span className="text-[#DC2626]">*</span>
+              </label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                maxLength={64}
+                value={formData.confirmPassword}
+                onChange={(e) =>
+                  setFormData((d) => ({
+                    ...d,
+                    confirmPassword: e.target.value,
+                  }))
+                }
+                placeholder="Nhập lại mật khẩu..."
                 className="w-full h-9 px-3 text-sm border border-[#E2E8F0] rounded-[8px] focus:outline-none focus:border-[#0D9488]"
               />
             </div>
@@ -646,7 +693,7 @@ export default function AdminAccountsPage() {
                   Trạng thái tài khoản
                 </label>
                 <select
-                  disabled={editingAccount.role === 'ROOT_ADMIN'}
+                  disabled={editingAccount.role === 'ADMIN_ROOT'}
                   value={editData.status}
                   onChange={(e) => setEditData((d) => ({ ...d, status: e.target.value }))}
                   className="w-full h-9 px-3 text-sm bg-white border border-[#E2E8F0] rounded-[8px] disabled:bg-[#F8FAFC] disabled:text-[#64748B]"
@@ -655,9 +702,9 @@ export default function AdminAccountsPage() {
                   <option value="INACTIVE">INACTIVE (Ngừng hoạt động)</option>
                   <option value="LOCKED">LOCKED (Đã khóa)</option>
                 </select>
-                {editingAccount.role === 'ROOT_ADMIN' && (
+                {editingAccount.role === 'ADMIN_ROOT' && (
                   <p className="text-[11px] text-[#64748B] mt-1">
-                    Tài khoản ROOT_ADMIN đang nắm quyền luôn ở trạng thái ACTIVE.
+                    Tài khoản ADMIN_ROOT đang nắm quyền luôn ở trạng thái ACTIVE.
                   </p>
                 )}
               </div>
@@ -773,7 +820,7 @@ export default function AdminAccountsPage() {
       <ConfirmDialog
         open={Boolean(successorTarget)}
         title="Xác nhận chỉ định Admin kế nhiệm"
-        description="Nếu RootAdmin hiện tại quá thời hạn 7 ngày không xác nhận hoạt động, tài khoản kế nhiệm này sẽ tự động được nâng lên ROOT_ADMIN."
+        description="Nếu RootAdmin hiện tại quá thời hạn 7 ngày không xác nhận hoạt động, tài khoản kế nhiệm này sẽ tự động được nâng lên ADMIN_ROOT."
         details={
           successorTarget
             ? [
