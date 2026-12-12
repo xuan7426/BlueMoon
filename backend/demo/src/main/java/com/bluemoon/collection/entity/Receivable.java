@@ -53,6 +53,13 @@ public class Receivable {
     @JoinColumn(name = "loai_khoan_thu_id", nullable = false)
     private FeeType feeType;
 
+    // Snapshot fee configuration when the receivable is generated.
+    @Column(name = "cach_tinh_snapshot", length = 100)
+    private String calculationMethodSnapshot;
+
+    @Column(name = "bat_buoc_snapshot", nullable = false)
+    private boolean mandatorySnapshot;
+
     @Column(name = "don_gia_ap_dung", nullable = false, precision = 14, scale = 2)
     private BigDecimal unitPriceSnapshot;
 
@@ -93,6 +100,14 @@ public class Receivable {
     public void setFeePeriod(FeePeriod feePeriod) { this.feePeriod = feePeriod; }
     public FeeType getFeeType() { return feeType; }
     public void setFeeType(FeeType feeType) { this.feeType = feeType; }
+    public String getCalculationMethodSnapshot() { return calculationMethodSnapshot; }
+    public void setCalculationMethodSnapshot(String calculationMethodSnapshot) {
+        this.calculationMethodSnapshot = calculationMethodSnapshot;
+    }
+    public boolean isMandatorySnapshot() { return mandatorySnapshot; }
+    public void setMandatorySnapshot(boolean mandatorySnapshot) {
+        this.mandatorySnapshot = mandatorySnapshot;
+    }
     public BigDecimal getUnitPriceSnapshot() { return unitPriceSnapshot; }
     public void setUnitPriceSnapshot(BigDecimal unitPriceSnapshot) { this.unitPriceSnapshot = unitPriceSnapshot; }
     public BigDecimal getAreaSnapshot() { return areaSnapshot; }

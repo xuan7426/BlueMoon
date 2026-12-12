@@ -112,6 +112,8 @@ public class PaymentService {
         validateDateRange(fromDate, toDate);
         LocalDateTime from = fromDate == null ? null : fromDate.atStartOfDay();
         LocalDateTime toExclusive = toDate == null ? null : toDate.plusDays(1).atStartOfDay();
+        // Dynamic Criteria query adds only filters that have values.
+        // This avoids untyped NULL parameters in PostgreSQL.
         return payments.search(receivableId, apartmentId, from, toExclusive, status)
                 .stream().map(this::toResponse).toList();
     }

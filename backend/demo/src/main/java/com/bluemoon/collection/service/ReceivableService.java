@@ -39,6 +39,8 @@ public class ReceivableService {
    Apartment a=apartments.findById(item.apartmentId()).orElseThrow();
    Receivable r=new Receivable(); r.setCode("PTT-"+UUID.randomUUID().toString().substring(0,8).toUpperCase());
    r.setApartment(a); r.setFeePeriod(period); r.setFeeType(type); r.setAmountDue(item.amount());
+   r.setCalculationMethodSnapshot(type.getCalculationMethod());
+   r.setMandatorySnapshot(Boolean.TRUE.equals(type.getMandatory()));
    r.setAmountPaid(BigDecimal.ZERO); r.setAreaSnapshot(type.getMandatory()?a.getArea():null);
    r.setUnitPriceSnapshot(item.unitPrice()); r.setStatus(ReceivableStatus.UNPAID);
    result.add(map(receivables.save(r)));

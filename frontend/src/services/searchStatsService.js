@@ -13,7 +13,19 @@ const liveParams = (params = {}) => ({
 
 export const searchStatsService = {
   async globalSearch(params = {}) {
-    if (!isMockMode()) return request(`/search${buildQueryString(params)}`);
+    if (!isMockMode()) {
+      const response = await request(`/search${buildQueryString(params)}`);
+      // API luôn được chuẩn hóa thành các mảng để một nhóm thiếu/null dữ liệu
+      // không làm trang tra cứu lỗi khi đọc .length hoặc .map().
+      return {
+        apartments: Array.isArray(response?.apartments) ? response.apartments : [],
+        residents: Array.isArray(response?.residents) ? response.residents : [],
+        fees: Array.isArray(response?.fees) ? response.fees : [],
+        payments: Array.isArray(response?.payments) ? response.payments : [],
+        vehicles: Array.isArray(response?.vehicles) ? response.vehicles : [],
+        serviceFees: Array.isArray(response?.serviceFees) ? response.serviceFees : [],
+      };
+    }
     await delay();
     const db = getMockDb();
     const q = (params.keyword || '').trim().toLowerCase();
@@ -31,6 +43,8 @@ export const searchStatsService = {
 
   async getFeeCollectionOverview(params = {}) {
     if (!isMockMode()) {
+      // Dùng endpoint dashboard chuyên biệt; response của endpoint này đã
+      // có đúng các field mà FeeStatisticsPage đang sử dụng.
       const raw = await request(`/statistics/fee-collection/overview${buildQueryString(liveParams(params))}`);
       return {
         totalAmountDue: raw?.totalAmountDue ?? 0,
@@ -53,7 +67,10 @@ export const searchStatsService = {
   },
 
   async getFeeCollectionByPeriod(params = {}) {
-    if (!isMockMode()) return (await request(`/statistics/fee-collection/by-period${buildQueryString(liveParams(params))}`)) || [];
+    if (!isMockMode()) {
+      const rows = await request(`/statistics/fee-collection/by-period${buildQueryString(liveParams(params))}`);
+      return Array.isArray(rows) ? rows : [];
+    }
     await delay();
     const items = filterAllChargeItems(getMockDb(), params);
     const groups = new Map();
@@ -67,14 +84,14 @@ export const searchStatsService = {
   async getFeeCollectionByType(params = {}) {
     if (!isMockMode()) {
       const rows = await request(`/statistics/fee-collection/by-type${buildQueryString(liveParams(params))}`);
-      return (rows || []).map((row) => ({
-        name: row.name ?? 'Không xác định',
+      return Array.isArray(rows) ? rows.map((row) => ({
+        name: row.name,
         count: row.count ?? 0,
         due: row.due ?? 0,
         paid: row.paid ?? 0,
         remaining: row.remaining ?? 0,
         rate: row.rate ?? 0,
-      }));
+      })) : [];
     }
     await delay();
     const items = filterAllChargeItems(getMockDb(), params);
@@ -90,9 +107,15 @@ export const searchStatsService = {
   async getFeeCollectionByStatus(params = {}) {
     if (!isMockMode()) {
       const raw = await request(`/statistics/fee-collection/by-status${buildQueryString(liveParams(params))}`);
-      const paid = raw?.paid ?? 0, partiallyPaid = raw?.partiallyPaid ?? 0, unpaid = raw?.unpaid ?? 0;
-      const total = paid + partiallyPaid + unpaid || 0;
-      return { total, paid, partiallyPaid, unpaid, paidPercent: total ? Number((paid / total * 100).toFixed(1)) : 0, partiallyPaidPercent: total ? Number((partiallyPaid / total * 100).toFixed(1)) : 0, unpaidPercent: total ? Number((unpaid / total * 100).toFixed(1)) : 0 };
+      return {
+        total: raw?.total ?? 0,
+        paid: raw?.paid ?? 0,
+        partiallyPaid: raw?.partiallyPaid ?? 0,
+        unpaid: raw?.unpaid ?? 0,
+        paidPercent: raw?.paidPercent ?? 0,
+        partiallyPaidPercent: raw?.partiallyPaidPercent ?? 0,
+        unpaidPercent: raw?.unpaidPercent ?? 0,
+      };
     }
     await delay();
     const items = filterAllChargeItems(getMockDb(), params);

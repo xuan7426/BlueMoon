@@ -1,10 +1,12 @@
 
 package com.bluemoon.search.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Arrays;
 import java.util.HashSet;
@@ -13,12 +15,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 
 @Service
-@Transactional(readOnly = true)
 public class SearchService {
 
     private static final int MAX_RESULTS = 50;
+    private static final Logger log = LoggerFactory.getLogger(SearchService.class);
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -49,27 +52,42 @@ public class SearchService {
 
         Map<String, Object> result = new LinkedHashMap<>();
 
-        result.put("apartments",
-                selected.contains("APARTMENTS")
-                        ? searchApartments(q) : List.of());
+        // Mỗi nhóm dữ liệu được truy vấn độc lập. Nếu một nhóm gặp lỗi SQL/schema,
+        // chỉ nhóm đó trả danh sách rỗng; các nhóm còn lại vẫn hiển thị bình thường.
+        result.put("apartments", selected.contains("APARTMENTS")
+                ? searchSafely("apartments", () -> searchApartments(q)) : List.of());
 
-        result.put("residents",
-                selected.contains("RESIDENTS")
-                        ? searchResidents(q) : List.of());
+        result.put("residents", selected.contains("RESIDENTS")
+                ? searchSafely("residents", () -> searchResidents(q)) : List.of());
 
-        result.put("fees",
-                selected.contains("FEES")
-                        ? searchFees(q) : List.of());
+        result.put("fees", selected.contains("FEES")
+                ? searchSafely("fees", () -> searchFees(q)) : List.of());
 
-        result.put("payments",
-                selected.contains("PAYMENTS")
-                        ? searchPayments(q) : List.of());
+        result.put("payments", selected.contains("PAYMENTS")
+                ? searchSafely("payments", () -> searchPayments(q)) : List.of());
 
-        // Chưa có bảng nghiệp vụ tương ứng trong V1-V8.
+        // Chưa triển khai bảng/nghiệp vụ tương ứng: giữ danh sách rỗng để
+        // Frontend tự ẩn nhóm không có dữ liệu.
         result.put("vehicles", List.of());
         result.put("serviceFees", List.of());
 
         return result;
+    }
+
+
+    private List<Map<String, Object>> searchSafely(
+            String category,
+            Supplier<List<Map<String, Object>>> search
+    ) {
+        try {
+            return search.get();
+        } catch (RuntimeException ex) {
+            // Một nhóm tra cứu lỗi không được làm hỏng các nhóm còn lại.
+            // Không dùng chung transaction cho toàn bộ global search.
+            log.warn("Global search skipped category '{}' because its query failed.",
+                    category, ex);
+            return List.of();
+        }
     }
 
     private MapSqlParameterSource searchParams(String keyword) {

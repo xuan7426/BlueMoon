@@ -42,11 +42,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiResponse<Void>> handleDataIntegrity(DataIntegrityViolationException ex) {
-        // Không trả chi tiết SQL/constraint cho client.
-        log.warn("Vi phạm ràng buộc dữ liệu: {}", ex.getClass().getSimpleName());
+        Throwable rootCause = org.springframework.core.NestedExceptionUtils.getMostSpecificCause(ex);
+        log.error(
+            "DATA INTEGRITY VIOLATION: {}",
+            rootCause.getMessage(),
+            ex
+        );
         return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.error(
-                "Dữ liệu bị trùng hoặc đang được sử dụng ở nơi khác. "
-                        + "Nếu đang xóa, hãy chuyển sang trạng thái ngừng sử dụng."));
+                "Dữ liệu bị trùng hoặc vi phạm ràng buộc cơ sở dữ liệu."));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
