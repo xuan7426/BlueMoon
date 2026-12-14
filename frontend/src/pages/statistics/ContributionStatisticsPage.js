@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Eye, HandHeart, Search, Target, Users } from 'lucide-react';
+import { Eye, HandHeart, Search, Target, Users, Plus, Wallet } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { searchStatsService } from '../../services/searchStatsService';
 import { formatDate, formatDateTime, formatVND, PAYMENT_METHOD_LABELS } from '../../utils/formatters';
@@ -18,6 +18,20 @@ export default function ContributionStatisticsPage() {
   const [error, setError] = useState(null);
 
   const [selectedDetail, setSelectedDetail] = useState(null);
+  const [activeModal, setActiveModal] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [apartments, setApartments] = useState([]);
+  const [apartmentLoading, setApartmentLoading] = useState(false);
+  const [campaignForm, setCampaignForm] = useState({
+    name: '', suggestedAmount: '', startDate: new Date().toISOString().slice(0, 10), endDate: '', description: '',
+  });
+  const [editingCampaign, setEditingCampaign] = useState(null);
+  const [editCampaignForm, setEditCampaignForm] = useState({
+    name: '', suggestedAmount: '', status: 'OPEN',
+  });
+  const [contributionForm, setContributionForm] = useState({
+    campaignId: '', apartmentId: '', amount: '', contributionDate: new Date().toISOString().slice(0, 10), method: 'CASH', note: '',
+  });
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -40,6 +54,102 @@ export default function ContributionStatisticsPage() {
     loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    if (activeModal !== 'contribution') return;
+    let cancelled = false;
+    setApartmentLoading(true);
+    searchStatsService.getContributionApartments()
+      .then((rows) => { if (!cancelled) setApartments(rows); })
+      .catch((err) => { if (!cancelled) showToast(err.message || 'Không thể tải danh sách căn hộ.', 'error'); })
+      .finally(() => { if (!cancelled) setApartmentLoading(false); });
+    return () => { cancelled = true; };
+  }, [activeModal, showToast]);
+
+  const closeActionModal = () => setActiveModal(null);
+
+  const handleCreateCampaign = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      await searchStatsService.createContributionCampaign({
+        name: campaignForm.name.trim(),
+        suggestedAmount: campaignForm.suggestedAmount === '' ? null : Number(campaignForm.suggestedAmount),
+        startDate: campaignForm.startDate,
+        endDate: campaignForm.endDate || null,
+        description: campaignForm.description.trim() || null,
+      });
+      showToast('Đã tạo chương trình đóng góp và mở vận động.', 'success');
+      setCampaignForm({ name: '', suggestedAmount: '', startDate: new Date().toISOString().slice(0, 10), endDate: '', description: '' });
+      closeActionModal();
+      await loadData();
+    } catch (err) {
+      showToast(err.message || 'Không thể tạo chương trình đóng góp.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openEditCampaign = (program) => {
+    setEditingCampaign(program);
+    setEditCampaignForm({
+      name: program.name || '',
+      suggestedAmount: program.targetAmount == null ? '' : String(program.targetAmount),
+      status: program.status === 'CLOSED' ? 'CLOSED' : 'OPEN',
+    });
+  };
+
+  const handleUpdateCampaign = async (event) => {
+    event.preventDefault();
+    if (!editingCampaign) return;
+    setSaving(true);
+    try {
+      await searchStatsService.updateContributionCampaign(editingCampaign.id, {
+        name: editCampaignForm.name.trim(),
+        suggestedAmount: editCampaignForm.suggestedAmount === ''
+          ? null : Number(editCampaignForm.suggestedAmount),
+        status: editCampaignForm.status,
+      });
+      showToast(
+        editCampaignForm.status === 'CLOSED'
+          ? 'Đã cập nhật và ngừng hoạt động chương trình.'
+          : 'Đã cập nhật chương trình đóng góp.',
+        'success'
+      );
+      setEditingCampaign(null);
+      await loadData();
+      if (selectedDetail?.program?.id === editingCampaign.id) {
+        setSelectedDetail(null);
+      }
+    } catch (err) {
+      showToast(err.message || 'Không thể cập nhật chương trình đóng góp.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCreateContribution = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      await searchStatsService.createContribution({
+        campaignId: Number(contributionForm.campaignId),
+        apartmentId: Number(contributionForm.apartmentId),
+        amount: Number(contributionForm.amount),
+        contributionDate: contributionForm.contributionDate,
+        method: contributionForm.method,
+        note: contributionForm.note.trim() || null,
+      });
+      showToast('Đã ghi nhận khoản đóng góp.', 'success');
+      setContributionForm({ campaignId: '', apartmentId: '', amount: '', contributionDate: new Date().toISOString().slice(0, 10), method: 'CASH', note: '' });
+      closeActionModal();
+      await loadData();
+    } catch (err) {
+      showToast(err.message || 'Không thể ghi nhận khoản đóng góp.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleViewProgramDetail = async (programId) => {
     try {
       const detail = await searchStatsService.getContributionProgramDetail(programId);
@@ -52,11 +162,25 @@ export default function ContributionStatisticsPage() {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-semibold text-[#0F172A] tracking-tight">Thống kê khoản đóng góp tự nguyện</h1>
-        <p className="text-sm text-[#64748B] mt-0.5">
-          Theo dõi tiến độ các chương trình vận động và tra cứu chi tiết từng giao dịch đóng góp
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-[#0F172A] tracking-tight">Thống kê khoản đóng góp tự nguyện</h1>
+          <p className="text-sm text-[#64748B] mt-0.5">
+            Theo dõi tiến độ các chương trình vận động và tra cứu chi tiết từng giao dịch đóng góp
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button type="button" onClick={() => setActiveModal('campaign')}
+            className="h-10 px-4 rounded-[8px] bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-semibold inline-flex items-center gap-2 transition">
+            <Plus className="w-4 h-4" /> Tạo chương trình
+          </button>
+          <button type="button" onClick={() => setActiveModal('contribution')}
+            disabled={!programs.some((program) => program.status === 'OPEN')}
+            title={!programs.some((program) => program.status === 'OPEN') ? 'Cần có chương trình đang vận động' : ''}
+            className="h-10 px-4 rounded-[8px] border border-[#0D9488] text-[#0D9488] hover:bg-[#F0FDFA] disabled:opacity-50 disabled:cursor-not-allowed text-sm font-semibold inline-flex items-center gap-2 transition">
+            <Wallet className="w-4 h-4" /> Ghi nhận đóng góp
+          </button>
+        </div>
       </div>
 
       {/* Overview Cards */}
@@ -183,7 +307,7 @@ export default function ContributionStatisticsPage() {
                   <th className="py-3.5 px-4 text-center">Lượt đóng</th>
                   <th className="py-3.5 px-4">Thời gian</th>
                   <th className="py-3.5 px-4 text-center">Trạng thái</th>
-                  <th className="py-3.5 px-6 text-right">Chi tiết</th>
+                  <th className="py-3.5 px-4 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F1F5F9] text-sm">
@@ -218,15 +342,24 @@ export default function ContributionStatisticsPage() {
                       <td className="py-3.5 px-4 text-center">
                         <StatusBadge status={prog.status} />
                       </td>
-                      <td className="py-3.5 px-6 text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleViewProgramDetail(prog.id)}
-                          className="px-3 py-1.5 rounded-[6px] bg-[#F0FDFA] hover:bg-teal-100 text-[#0D9488] text-xs font-medium inline-flex items-center gap-1 transition"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>Lịch sử đóng góp</span>
-                        </button>
+                      <td className="py-3.5 px-4 text-right">
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openEditCampaign(prog)}
+                            className="px-3 py-1.5 rounded-[6px] border border-[#0D9488] text-[#0D9488] hover:bg-[#F0FDFA] text-xs font-medium inline-flex items-center gap-1 transition"
+                          >
+                            Chỉnh sửa
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleViewProgramDetail(prog.id)}
+                            className="px-3 py-1.5 rounded-[6px] bg-[#F0FDFA] hover:bg-teal-100 text-[#0D9488] text-xs font-medium inline-flex items-center gap-1 transition"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Lịch sử đóng góp</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -330,6 +463,209 @@ export default function ContributionStatisticsPage() {
             </div>
           </div>
         )}
+      </Modal>
+
+      <Modal
+        open={activeModal === 'campaign'}
+        title="Tạo chương trình đóng góp"
+        subtitle="Chương trình sẽ được mở vận động ngay sau khi tạo."
+        onClose={closeActionModal}
+        maxWidth="max-w-[620px]"
+      >
+        <form onSubmit={handleCreateCampaign} className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-[#475569] mb-1.5">Tên chương trình <span className="text-red-500">*</span></label>
+            <input required maxLength={150} value={campaignForm.name}
+              onChange={(e) => setCampaignForm((f) => ({ ...f, name: e.target.value }))}
+              placeholder="Ví dụ: Ủng hộ quỹ khuyến học"
+              className="w-full h-10 px-3 border border-[#E2E8F0] rounded-[8px] text-sm focus:outline-none focus:border-[#0D9488]" />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#475569] mb-1.5">Mức đóng góp đề xuất (VNĐ)</label>
+            <input type="number" min="0" step="1000" value={campaignForm.suggestedAmount}
+              onChange={(e) => setCampaignForm((f) => ({ ...f, suggestedAmount: e.target.value }))}
+              placeholder="Có thể để trống"
+              className="w-full h-10 px-3 border border-[#E2E8F0] rounded-[8px] text-sm focus:outline-none focus:border-[#0D9488]" />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-[#475569] mb-1.5">Ngày bắt đầu <span className="text-red-500">*</span></label>
+              <input required type="date" value={campaignForm.startDate}
+                onChange={(e) => setCampaignForm((f) => ({ ...f, startDate: e.target.value }))}
+                className="w-full h-10 px-3 border border-[#E2E8F0] rounded-[8px] text-sm" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#475569] mb-1.5">Ngày kết thúc</label>
+              <input type="date" min={campaignForm.startDate} value={campaignForm.endDate}
+                onChange={(e) => setCampaignForm((f) => ({ ...f, endDate: e.target.value }))}
+                className="w-full h-10 px-3 border border-[#E2E8F0] rounded-[8px] text-sm" />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#475569] mb-1.5">Mô tả</label>
+            <textarea rows={3} maxLength={5000} value={campaignForm.description}
+              onChange={(e) => setCampaignForm((f) => ({ ...f, description: e.target.value }))}
+              placeholder="Mục đích và nội dung vận động..."
+              className="w-full p-3 border border-[#E2E8F0] rounded-[8px] text-sm resize-y focus:outline-none focus:border-[#0D9488]" />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={closeActionModal} disabled={saving}
+              className="h-10 px-4 border border-[#E2E8F0] rounded-[8px] text-sm">Hủy</button>
+            <button type="submit" disabled={saving}
+              className="h-10 px-5 bg-[#0D9488] hover:bg-[#0F766E] disabled:opacity-60 text-white rounded-[8px] text-sm font-semibold">
+              {saving ? 'Đang lưu...' : 'Tạo chương trình'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(editingCampaign)}
+        title="Chỉnh sửa chương trình đóng góp"
+        subtitle="Có thể đổi tên, điều chỉnh mục tiêu và ngừng hoặc mở lại vận động."
+        onClose={() => { if (!saving) setEditingCampaign(null); }}
+        maxWidth="max-w-[560px]"
+      >
+        {editingCampaign && (
+          <form onSubmit={handleUpdateCampaign} className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-[#475569] mb-1.5">
+                Tên chương trình <span className="text-red-500">*</span>
+              </label>
+              <input
+                required
+                maxLength={150}
+                value={editCampaignForm.name}
+                onChange={(e) => setEditCampaignForm((f) => ({ ...f, name: e.target.value }))}
+                className="w-full h-10 px-3 border border-[#E2E8F0] rounded-[8px] text-sm focus:outline-none focus:border-[#0D9488]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#475569] mb-1.5">
+                Mục tiêu đóng góp (VNĐ)
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="1000"
+                value={editCampaignForm.suggestedAmount}
+                onChange={(e) => setEditCampaignForm((f) => ({ ...f, suggestedAmount: e.target.value }))}
+                placeholder="Để trống nếu không đặt mục tiêu"
+                className="w-full h-10 px-3 border border-[#E2E8F0] rounded-[8px] text-sm focus:outline-none focus:border-[#0D9488]"
+              />
+              <p className="text-[11px] text-[#64748B] mt-1">
+                Số tiền đã nhận không bị thay đổi khi điều chỉnh mục tiêu.
+              </p>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#475569] mb-1.5">
+                Trạng thái chương trình
+              </label>
+              <select
+                value={editCampaignForm.status}
+                onChange={(e) => setEditCampaignForm((f) => ({ ...f, status: e.target.value }))}
+                className="w-full h-10 px-3 border border-[#E2E8F0] rounded-[8px] text-sm bg-white"
+              >
+                <option value="OPEN">Đang vận động</option>
+                <option value="CLOSED">Ngừng hoạt động</option>
+              </select>
+              {editCampaignForm.status === 'CLOSED' && editingCampaign.status !== 'CLOSED' && (
+                <p className="text-xs text-amber-700 mt-1.5">
+                  Sau khi ngừng, chương trình sẽ không nhận thêm khoản đóng góp mới.
+                </p>
+              )}
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingCampaign(null)}
+                disabled={saving}
+                className="h-10 px-4 border border-[#E2E8F0] rounded-[8px] text-sm"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={saving || !editCampaignForm.name.trim()}
+                className="h-10 px-5 bg-[#0D9488] hover:bg-[#0F766E] disabled:opacity-60 text-white rounded-[8px] text-sm font-semibold"
+              >
+                {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      <Modal
+        open={activeModal === 'contribution'}
+        title="Ghi nhận khoản đóng góp"
+        subtitle="Khoản đóng góp sẽ được xác nhận và gắn với căn hộ đã chọn."
+        onClose={closeActionModal}
+        maxWidth="max-w-[620px]"
+      >
+        <form onSubmit={handleCreateContribution} className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-[#475569] mb-1.5">Chương trình <span className="text-red-500">*</span></label>
+            <select required value={contributionForm.campaignId}
+              onChange={(e) => setContributionForm((f) => ({ ...f, campaignId: e.target.value }))}
+              className="w-full h-10 px-3 border border-[#E2E8F0] rounded-[8px] text-sm bg-white">
+              <option value="">Chọn chương trình đang vận động</option>
+              {programs.filter((program) => program.status === 'OPEN').map((program) => (
+                <option key={program.id} value={program.id}>{program.code} — {program.name}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#475569] mb-1.5">Căn hộ đóng góp <span className="text-red-500">*</span></label>
+            <select required value={contributionForm.apartmentId}
+              onChange={(e) => setContributionForm((f) => ({ ...f, apartmentId: e.target.value }))}
+              disabled={apartmentLoading}
+              className="w-full h-10 px-3 border border-[#E2E8F0] rounded-[8px] text-sm bg-white disabled:bg-slate-50">
+              <option value="">{apartmentLoading ? 'Đang tải căn hộ...' : 'Chọn căn hộ'}</option>
+              {apartments.map((apartment) => (
+                <option key={apartment.id} value={apartment.id}>{apartment.code} — {apartment.head?.fullName || 'Chưa có chủ hộ'}</option>
+              ))}
+            </select>
+            {!apartmentLoading && apartments.length === 0 && <p className="text-xs text-amber-600 mt-1">Không tải được căn hộ đang hoạt động hoặc chưa có dữ liệu.</p>}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-[#475569] mb-1.5">Số tiền (VNĐ) <span className="text-red-500">*</span></label>
+              <input required type="number" min="0.01" step="0.01" value={contributionForm.amount}
+                onChange={(e) => setContributionForm((f) => ({ ...f, amount: e.target.value }))}
+                className="w-full h-10 px-3 border border-[#E2E8F0] rounded-[8px] text-sm" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#475569] mb-1.5">Ngày đóng góp <span className="text-red-500">*</span></label>
+              <input required type="date" value={contributionForm.contributionDate}
+                onChange={(e) => setContributionForm((f) => ({ ...f, contributionDate: e.target.value }))}
+                className="w-full h-10 px-3 border border-[#E2E8F0] rounded-[8px] text-sm" />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#475569] mb-1.5">Phương thức <span className="text-red-500">*</span></label>
+            <select required value={contributionForm.method}
+              onChange={(e) => setContributionForm((f) => ({ ...f, method: e.target.value }))}
+              className="w-full h-10 px-3 border border-[#E2E8F0] rounded-[8px] text-sm bg-white">
+              <option value="CASH">Tiền mặt</option>
+              <option value="BANK_TRANSFER">Chuyển khoản</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#475569] mb-1.5">Ghi chú</label>
+            <textarea rows={2} maxLength={500} value={contributionForm.note}
+              onChange={(e) => setContributionForm((f) => ({ ...f, note: e.target.value }))}
+              className="w-full p-3 border border-[#E2E8F0] rounded-[8px] text-sm resize-y" />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={closeActionModal} disabled={saving}
+              className="h-10 px-4 border border-[#E2E8F0] rounded-[8px] text-sm">Hủy</button>
+            <button type="submit" disabled={saving || apartmentLoading || apartments.length === 0}
+              className="h-10 px-5 bg-[#0D9488] hover:bg-[#0F766E] disabled:opacity-60 text-white rounded-[8px] text-sm font-semibold">
+              {saving ? 'Đang lưu...' : 'Ghi nhận đóng góp'}
+            </button>
+          </div>
+        </form>
       </Modal>
     </div>
   );

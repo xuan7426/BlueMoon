@@ -1,7 +1,10 @@
 package com.bluemoon.contribution.controller;
 
 import com.bluemoon.contribution.dto.request.CreateContributionRequest;
+import com.bluemoon.contribution.dto.request.CreateContributionCampaignRequest;
+import com.bluemoon.contribution.dto.request.UpdateContributionCampaignRequest;
 import com.bluemoon.contribution.dto.response.ContributionResponse;
+import com.bluemoon.contribution.dto.response.ContributionCampaignResponse;
 import com.bluemoon.contribution.entity.ContributionStatus;
 import com.bluemoon.contribution.service.ContributionService;
 import jakarta.validation.Valid;
@@ -41,12 +44,26 @@ public class ContributionController {
         return service.campaignOverview(keyword, status, fromDate, toDate);
     }
 
+    @PostMapping("/campaigns")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ContributionCampaignResponse createCampaign(
+            @Valid @RequestBody CreateContributionCampaignRequest request) {
+        return service.createCampaign(request);
+    }
+
     @GetMapping("/campaigns")
     public List<?> campaigns(@RequestParam(required = false) String keyword,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate) {
         return service.campaigns(keyword, status, fromDate, toDate);
+    }
+
+    @PutMapping("/campaigns/{id}")
+    public ContributionCampaignResponse updateCampaign(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateContributionCampaignRequest request) {
+        return service.updateCampaign(id, request);
     }
 
     @GetMapping("/campaigns/{id}")

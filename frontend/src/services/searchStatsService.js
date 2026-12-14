@@ -142,6 +142,57 @@ export const searchStatsService = {
     return filterPrograms(getMockDb().contributionPrograms, params);
   },
 
+  async getContributionApartments() {
+    if (isMockMode()) {
+      throw new ApiError(400, 'Chức năng ghi nhận đóng góp cần sử dụng chế độ API thật (live).');
+    }
+    const all = [];
+    let page = 0;
+    let last = false;
+    while (!last) {
+      const response = await request(`/apartments?page=${page}&size=100&status=ACTIVE`);
+      const data = response && typeof response === 'object' && 'data' in response
+        ? response.data : response;
+      if (!Array.isArray(data?.content)) {
+        throw new ApiError(502, 'Dữ liệu danh sách căn hộ từ máy chủ không đúng định dạng.');
+      }
+      all.push(...data.content);
+      last = data.last ?? (page + 1 >= (data.totalPages || 1));
+      page += 1;
+    }
+    return all;
+  },
+
+  async createContributionCampaign(payload) {
+    if (isMockMode()) {
+      throw new ApiError(400, 'Chức năng tạo chương trình cần sử dụng chế độ API thật (live).');
+    }
+    return request('/contributions/campaigns', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async updateContributionCampaign(campaignId, payload) {
+    if (isMockMode()) {
+      throw new ApiError(400, 'Chức năng chỉnh sửa chương trình cần sử dụng chế độ API thật (live).');
+    }
+    return request(`/contributions/campaigns/${campaignId}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async createContribution(payload) {
+    if (isMockMode()) {
+      throw new ApiError(400, 'Chức năng ghi nhận đóng góp cần sử dụng chế độ API thật (live).');
+    }
+    return request('/contributions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
   async getContributionProgramDetail(programId) {
     if (!isMockMode()) return request(`/contributions/campaigns/${programId}`);
     await delay();

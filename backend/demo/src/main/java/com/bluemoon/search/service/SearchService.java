@@ -133,7 +133,8 @@ public class SearchService {
                 "CONCAT_WS(' ', a.ma_can_ho, a.so_can_ho, cd.ho_ten, a.loai_can_ho)")
                 + """
             ORDER BY a.ma_can_ho
-            LIMIT """ + MAX_RESULTS;
+            LIMIT
+            """ + MAX_RESULTS;
 
         return jdbc.query(sql, searchParams(keyword), (rs, i) -> item(
                 "id", rs.getLong("id"),
@@ -169,7 +170,8 @@ public class SearchService {
                 "CONCAT_WS(' ', r.ho_ten, r.so_dien_thoai, r.so_cccd, a.ma_can_ho)")
                 + """
             ORDER BY r.ho_ten
-            LIMIT """ + MAX_RESULTS;
+            LIMIT
+            """ + MAX_RESULTS;
 
         return jdbc.query(sql, searchParams(keyword), (rs, i) -> item(
                 "id", rs.getLong("id"),
@@ -208,7 +210,8 @@ public class SearchService {
                 "CONCAT_WS(' ', ft.ma_khoan_thu, ft.ten_khoan_thu, ft.nhom_khoan_thu)")
                 + """
             ORDER BY ft.ten_khoan_thu
-            LIMIT """ + MAX_RESULTS;
+            LIMIT
+            """ + MAX_RESULTS;
 
         return jdbc.query(sql, searchParams(keyword), (rs, i) -> item(
                 "id", rs.getString("code"),
@@ -246,7 +249,8 @@ public class SearchService {
                 "CONCAT_WS(' ', p.ma_giao_dich, receipt.ma_phieu_thu, a.ma_can_ho, ft.ten_khoan_thu)")
                 + """
             ORDER BY p.ngay_thanh_toan DESC, p.giao_dich_id DESC
-            LIMIT """ + MAX_RESULTS;
+            LIMIT
+            """ + MAX_RESULTS;
 
         return jdbc.query(sql, searchParams(keyword), (rs, i) -> item(
                 "id", rs.getLong("id"),

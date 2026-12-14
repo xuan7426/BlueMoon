@@ -6,6 +6,8 @@ import com.bluemoon.apartment.repository.ApartmentRepository;
 import com.bluemoon.auth.repository.AdminUserRepository;
 import com.bluemoon.common.NotFoundException;
 import com.bluemoon.contribution.dto.request.CreateContributionRequest;
+import com.bluemoon.contribution.dto.request.CreateContributionCampaignRequest;
+import com.bluemoon.contribution.dto.request.UpdateContributionCampaignRequest;
 import com.bluemoon.contribution.dto.response.ContributionCampaignResponse;
 import com.bluemoon.contribution.dto.response.ContributionResponse;
 import com.bluemoon.contribution.entity.*;
@@ -45,6 +47,60 @@ public class ContributionService {
         this.apartments = apartments;
         this.admins = admins;
         this.currentUser = currentUser;
+    }
+
+    public ContributionCampaignResponse createCampaign(
+            CreateContributionCampaignRequest req) {
+
+        validateRange(req.startDate(), req.endDate());
+
+        ContributionCampaign campaign = new ContributionCampaign();
+        campaign.setCode("CT-" + UUID.randomUUID()
+                .toString().substring(0, 12).toUpperCase(Locale.ROOT));
+        campaign.setName(req.name().trim());
+        campaign.setSuggestedAmount(req.suggestedAmount());
+        campaign.setStartDate(req.startDate());
+        campaign.setEndDate(req.endDate());
+        campaign.setDescription(
+                req.description() == null || req.description().isBlank()
+                        ? null : req.description().trim());
+        campaign.setStatus("OPEN");
+
+        ContributionCampaign saved = campaigns.save(campaign);
+
+        return new ContributionCampaignResponse(
+                saved.getId(),
+                saved.getCode(),
+                saved.getName(),
+                saved.getSuggestedAmount(),
+                saved.getStartDate(),
+                saved.getEndDate(),
+                saved.getDescription(),
+                saved.getStatus(),
+                BigDecimal.ZERO,
+                0L
+        );
+    }
+
+    public ContributionCampaignResponse updateCampaign(
+            Long campaignId,
+            UpdateContributionCampaignRequest req) {
+
+        ContributionCampaign campaign = campaigns.findById(campaignId)
+                .orElseThrow(() -> new NotFoundException(
+                        "Không tìm thấy chương trình đóng góp"));
+
+        campaign.setName(req.name().trim());
+        campaign.setSuggestedAmount(req.suggestedAmount());
+        campaign.setStatus(req.status());
+
+        campaigns.save(campaign);
+
+        return this.campaigns(null, null, null, null).stream()
+                .filter(item -> item.id().equals(campaignId))
+                .findFirst()
+                .orElseThrow(() -> new NotFoundException(
+                        "Không thể tải lại chương trình vừa cập nhật"));
     }
 
     public ContributionResponse create(CreateContributionRequest req) {
