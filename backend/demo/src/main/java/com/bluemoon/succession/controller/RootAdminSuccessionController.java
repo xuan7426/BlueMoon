@@ -49,5 +49,6 @@ public class RootAdminSuccessionController {
     public Map<String,Object> status() { return service.status(); }
 
     @GetMapping("/transfer-history")
+    @PreAuthorize("hasRole('ADMIN_ROOT')")
     public List<Map<String,Object>> transferHistory() { return service.transferHistory(); }
 }

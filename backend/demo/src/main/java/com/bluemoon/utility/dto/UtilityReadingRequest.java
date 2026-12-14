@@ -1,0 +1,1 @@
+package com.bluemoon.utility.dto;import jakarta.validation.constraints.*;import java.math.BigDecimal;public record UtilityReadingRequest(@NotNull Long apartmentId,@NotNull Long serviceTypeId,@NotNull Long feePeriodId,BigDecimal startValue,BigDecimal endValue,String note){}

@@ -57,7 +57,7 @@ export default function SuccessionPage() {
           page: reportPage,
           size: PAGE_SIZE,
         }),
-        adminSuccessionService.getTransferHistory(),
+        isRootAdmin ? adminSuccessionService.getTransferHistory() : Promise.resolve([]),
       ]);
       setStatusData(st);
       setReports(repRes.content || []);
@@ -73,11 +73,17 @@ export default function SuccessionPage() {
     } finally {
       setLoading(false);
     }
-  }, [reportFilterStatus, reportPage]);
+  }, [reportFilterStatus, reportPage, isRootAdmin]);
 
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    if (!isRootAdmin && activeTab === 'history') {
+      setActiveTab('reports');
+    }
+  }, [isRootAdmin, activeTab]);
 
   const openSuccessorModal = async () => {
     try {
@@ -381,6 +387,7 @@ export default function SuccessionPage() {
                   >
                     Báo cáo kiểm tra hoạt động
                   </button>
+                  {isRootAdmin && (
                   <button
                     type="button"
                     onClick={() => setActiveTab('history')}
@@ -391,6 +398,7 @@ export default function SuccessionPage() {
                   >
                     Lịch sử chuyển quyền tự động
                   </button>
+                  )}
                 </div>
 
                 {activeTab === 'reports' && (

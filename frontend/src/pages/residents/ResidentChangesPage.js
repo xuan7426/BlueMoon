@@ -259,8 +259,23 @@ export default function ResidentChangesPage() {
 
     setSubmitting(true);
     try {
+      // API yêu cầu apartmentId kiểu Long, trong khi form đang lưu mã căn hộ (VD: A102).
+      // Tra ID số từ danh sách căn hộ đã tải, không gửi apartmentCode vào apartmentId.
+      const selectedApartmentData = apartments.find(
+        (apartment) => apartment.code === form.apartmentCode
+      );
+      const apartmentId = Number(selectedApartmentData?.id);
+
+      if (!Number.isInteger(apartmentId) || apartmentId <= 0) {
+        showToast(
+          `Không xác định được ID của căn hộ ${form.apartmentCode}. Vui lòng tải lại danh sách căn hộ.`,
+          'error'
+        );
+        return;
+      }
+
       const payload = {
-        apartmentId: form.apartmentCode,
+        apartmentId,
         type: form.type,
         occurredOn: form.occurredOn,
         reason: form.reason.trim(),
@@ -270,7 +285,11 @@ export default function ResidentChangesPage() {
         payload.relationToHead = form.relationToHead;
         payload.headOfHousehold = form.headOfHousehold === "Chủ hộ";
         if (form.increaseMode === 'EXISTING') {
-          payload.residentId = form.residentId;
+          payload.residentId = Number(form.residentId);
+          if (!Number.isInteger(payload.residentId) || payload.residentId <= 0) {
+            showToast('ID cư dân không hợp lệ. Vui lòng chọn lại cư dân.', 'error');
+            return;
+          }
         } else {
           payload.newResidentName = form.newResidentName;
           payload.newResidentDob = form.newResidentDob;
@@ -279,7 +298,11 @@ export default function ResidentChangesPage() {
           payload.newResidentPhone = form.newResidentPhone;
         }
       } else {
-        payload.residentId = form.residentId;
+        payload.residentId = Number(form.residentId);
+        if (!Number.isInteger(payload.residentId) || payload.residentId <= 0) {
+          showToast('ID cư dân không hợp lệ. Vui lòng chọn lại cư dân.', 'error');
+          return;
+        }
         if (form.type === 'THAY_DOI_THONG_TIN') {
           payload.newRelationship = form.newRelationship;
         }

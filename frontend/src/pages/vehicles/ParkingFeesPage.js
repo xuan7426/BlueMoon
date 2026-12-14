@@ -18,7 +18,7 @@ export default function ParkingFeesPage() {
 
   // UC29 Tracking state
   const [trackFilters, setTrackFilters] = useState({
-    period: '12/2026',
+    period: '',
     vehicleType: '',
     status: '',
     keyword: '',
@@ -34,6 +34,11 @@ export default function ParkingFeesPage() {
   const [pagination, setPagination] = useState({ page: 0, size: PAGE_SIZE, totalElements: 0, totalPages: 1 });
   const [loadingTrack, setLoadingTrack] = useState(true);
   const [errorTrack, setErrorTrack] = useState(null);
+  const [payingRow, setPayingRow] = useState(null);
+  const [paymentAmount, setPaymentAmount] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('CASH');
+  const [paymentDate, setPaymentDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [savingPayment, setSavingPayment] = useState(false);
 
   // UC28 Generate state
   const [apartments, setApartments] = useState([]);
@@ -53,7 +58,7 @@ export default function ParkingFeesPage() {
     setLoadingTrack(true);
     setErrorTrack(null);
     try {
-      const [sumRes, detRes, lookup] = await Promise.all([
+      const [sumRes, detRes] = await Promise.all([
         vehicleParkingService.getParkingSummary({
           period: trackFilters.period,
           vehicleType: trackFilters.vehicleType,
@@ -62,17 +67,23 @@ export default function ParkingFeesPage() {
           ...trackFilters,
           size: PAGE_SIZE,
         }),
-        vehicleParkingService.getApartmentsAndResidents(),
       ]);
-      setSummary(sumRes);
-      setDetailRows(detRes.content || []);
-      setPagination({
-        page: detRes.page || 0,
-        size: detRes.size || PAGE_SIZE,
-        totalElements: detRes.totalElements || 0,
-        totalPages: detRes.totalPages || 1,
+      const summaryData = sumRes?.data ?? sumRes ?? {};
+      const detailData = detRes?.data ?? detRes ?? {};
+      setSummary({
+        totalRegisteredVehicles: Number(summaryData.totalRegisteredVehicles ?? summaryData.totalVehicles ?? 0),
+        totalAmountDue: Number(summaryData.totalAmountDue ?? summaryData.totalDue ?? 0),
+        totalAmountPaid: Number(summaryData.totalAmountPaid ?? summaryData.totalPaid ?? 0),
+        totalRemainingAmount: Number(summaryData.totalRemainingAmount ?? summaryData.totalOutstanding ?? 0),
       });
-      setApartments(lookup.apartments || []);
+      setDetailRows(Array.isArray(detailData) ? detailData : (detailData.content || detailData.items || []));
+      setPagination({
+        page: detailData.page || 0,
+        size: detailData.size || PAGE_SIZE,
+        totalElements: detailData.totalElements || (Array.isArray(detailData) ? detailData.length : 0),
+        totalPages: detailData.totalPages || 1,
+      });
+      // Danh sách theo dõi không phụ thuộc API tra cứu căn hộ/cư dân.
     } catch (err) {
       setErrorTrack(err.message || 'Không thể tải dữ liệu theo dõi phí gửi xe.');
     } finally {
@@ -83,6 +94,38 @@ export default function ParkingFeesPage() {
   useEffect(() => {
     loadTracking();
   }, [loadTracking]);
+
+  const openPaymentDialog = (row) => {
+    const remaining = Number(row.remainingAmount ?? row.outstanding ?? 0);
+    setPayingRow(row);
+    setPaymentAmount(String(remaining));
+  };
+
+  const handleCollectPayment = async (event) => {
+    event.preventDefault();
+    if (!payingRow) return;
+    const amount = Number(paymentAmount);
+    const remaining = Number(payingRow.remainingAmount ?? payingRow.outstanding ?? 0);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > remaining) {
+      showToast('Số tiền thu phải lớn hơn 0 và không vượt quá số còn thiếu.', 'error');
+      return;
+    }
+    setSavingPayment(true);
+    try {
+      await vehicleParkingService.payParkingFee(payingRow.id, {
+        amount,
+        paymentDate,
+        method: paymentMethod,
+      });
+      showToast('Đã ghi nhận thu phí gửi xe.');
+      setPayingRow(null);
+      await loadTracking();
+    } catch (err) {
+      showToast(err.message || 'Không thể ghi nhận thu phí.', 'error');
+    } finally {
+      setSavingPayment(false);
+    }
+  };
 
   const loadGeneratedList = useCallback(async () => {
     try {
@@ -282,7 +325,7 @@ export default function ParkingFeesPage() {
             </select>
             <ResetFilterButton
               onClick={() =>
-                setTrackFilters({ period: '12/2026', vehicleType: '', status: '', keyword: '', page: 0 })
+                setTrackFilters({ period: '', vehicleType: '', status: '', keyword: '', page: 0 })
               }
               disabled={
                 !Boolean(
@@ -317,6 +360,7 @@ export default function ParkingFeesPage() {
                       <th className="py-3.5 px-4 text-right">Đã thanh toán</th>
                       <th className="py-3.5 px-4 text-right">Còn thiếu</th>
                       <th className="py-3.5 px-5 text-center">Trạng thái</th>
+                      <th className="py-3.5 px-5 text-center">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#F1F5F9] text-sm">
@@ -338,6 +382,19 @@ export default function ParkingFeesPage() {
                         <td className="py-3.5 px-5 text-center">
                           <StatusBadge status={r.status} />
                         </td>
+                        <td className="py-3.5 px-5 text-center">
+                          {Number(r.remainingAmount ?? r.outstanding ?? 0) > 0 ? (
+                            <button
+                              type="button"
+                              onClick={() => openPaymentDialog(r)}
+                              className="px-3 py-1.5 rounded-md bg-[#0D9488] text-white text-xs font-semibold hover:bg-[#0F766E]"
+                            >
+                              Thu phí
+                            </button>
+                          ) : (
+                            <span className="text-xs text-[#059669] font-medium">Đã thu đủ</span>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -352,6 +409,42 @@ export default function ParkingFeesPage() {
               />
             </div>
           </StateContainer>
+        </div>
+      )}
+
+      {payingRow && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <form onSubmit={handleCollectPayment} className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl space-y-4">
+            <div>
+              <h2 className="text-lg font-semibold text-[#0F172A]">Xác nhận thu phí gửi xe</h2>
+              <p className="mt-1 text-sm text-[#64748B]">Căn hộ {payingRow.apartmentCode} · {payingRow.licensePlate}</p>
+            </div>
+            <div className="rounded-lg bg-[#F8FAFC] p-3 text-sm space-y-1">
+              <div className="flex justify-between"><span className="text-[#64748B]">Phải thu</span><strong>{formatVND(payingRow.amountDue)}</strong></div>
+              <div className="flex justify-between"><span className="text-[#64748B]">Đã thu</span><strong>{formatVND(payingRow.amountPaid)}</strong></div>
+              <div className="flex justify-between"><span className="text-[#64748B]">Còn thiếu</span><strong className="text-[#DC2626]">{formatVND(payingRow.remainingAmount ?? payingRow.outstanding)}</strong></div>
+            </div>
+            <label className="block text-sm font-medium text-[#334155]">Số tiền thực thu (VNĐ)
+              <input
+                type="number" min="1" step="1" max={Number(payingRow.remainingAmount ?? payingRow.outstanding)}
+                value={paymentAmount} onChange={(e) => setPaymentAmount(e.target.value)} required
+                className="mt-1 h-10 w-full rounded-lg border border-[#CBD5E1] px-3 outline-none focus:border-[#0D9488]"
+              />
+            </label>
+            <label className="block text-sm font-medium text-[#334155]">Ngày thu
+              <input type="date" value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)} required className="mt-1 h-10 w-full rounded-lg border border-[#CBD5E1] px-3" />
+            </label>
+            <label className="block text-sm font-medium text-[#334155]">Phương thức thanh toán
+              <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-[#CBD5E1] px-3">
+                <option value="CASH">Tiền mặt</option>
+                <option value="BANK_TRANSFER">Chuyển khoản</option>
+              </select>
+            </label>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setPayingRow(null)} disabled={savingPayment} className="px-4 py-2 rounded-lg border border-[#CBD5E1] text-sm">Hủy</button>
+              <button type="submit" disabled={savingPayment} className="px-4 py-2 rounded-lg bg-[#0D9488] text-white text-sm font-semibold disabled:opacity-50">{savingPayment ? 'Đang ghi nhận...' : 'Xác nhận thu'}</button>
+            </div>
+          </form>
         </div>
       )}
 

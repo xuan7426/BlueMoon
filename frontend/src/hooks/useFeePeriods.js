@@ -36,7 +36,7 @@ export function useFeePeriods() {
     const months = [];
     const seen = new Set();
     periods.forEach((p) => {
-      const val = p.month || p.name;
+      const val = p.name || p.month;
       if (val && !seen.has(val)) {
         seen.add(val);
         months.push(val);
