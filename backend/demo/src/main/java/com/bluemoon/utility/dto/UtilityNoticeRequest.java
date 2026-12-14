@@ -1,0 +1,1 @@
+package com.bluemoon.utility.dto;import jakarta.validation.constraints.*;import java.math.BigDecimal;import java.time.LocalDate;public record UtilityNoticeRequest(@NotNull Long serviceTypeId,@NotNull Long feePeriodId,@NotBlank String title,String content,@DecimalMin("0.00")BigDecimal amount,LocalDate noticeDate){}

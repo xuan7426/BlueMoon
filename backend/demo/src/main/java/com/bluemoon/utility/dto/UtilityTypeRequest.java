@@ -1,0 +1,1 @@
+package com.bluemoon.utility.dto;import jakarta.validation.constraints.*;import java.math.BigDecimal;public record UtilityTypeRequest(@NotBlank @Size(max=30)String code,@NotBlank @Size(max=100)String name,@Size(max=30)String unit,@NotBlank @Pattern(regexp="METERED|FIXED")String calculation,@NotNull @DecimalMin("0.00")BigDecimal unitPrice){}

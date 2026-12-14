@@ -1,0 +1,63 @@
+
+spring:
+  jpa:
+    show-sql: true
+
+logging:
+  level:
+    org.hibernate.SQL: DEBUG
+    org.hibernate.orm.jdbc.bind: TRACE
+    org.hibernate.orm.jdbc.extract: TRACE
+
+app:
+  test:
+    accounts:
+      - username: root_moon01
+        password: Moon@Root01
+        full-name: Quản trị viên hệ thống
+        role: ADMIN_ROOT
+
+      - username: admin_001
+        password: Blue@Admin01
+        full-name: Nguyễn Minh Anh
+        role: ADMIN
+
+      - username: admin_002
+        password: Blue@Admin02
+        full-name: Trần Hoàng Nam
+        role: ADMIN
+
+      - username: admin_003
+        password: Blue@Admin03
+        full-name: Lê Thu Hà
+        role: ADMIN
+
+      - username: admin_004
+        password: Blue@Admin04
+        full-name: Phạm Đức Long
+        role: ADMIN
+
+      - username: admin_005
+        password: Blue@Admin05
+        full-name: Hoàng Ngọc Lan
+        role: ADMIN
+
+      - username: admin_006
+        password: Blue@Admin06
+        full-name: Vũ Thành Đạt
+        role: ADMIN
+
+      - username: admin_007
+        password: Blue@Admin07
+        full-name: Đặng Khánh Linh
+        role: ADMIN
+
+      - username: admin_008
+        password: Blue@Admin08
+        full-name: Bùi Quốc Huy
+        role: ADMIN
+
+      - username: admin_009
+        password: Blue@Admin09
+        full-name: Đỗ Phương Thảo
+        role: ADMIN
