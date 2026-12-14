@@ -48,15 +48,32 @@ public class AuthService {
      * UC01. Chỉ ADMIN_ROOT được gọi (kiểm tra ở Controller). Tài khoản tạo ra luôn có vai trò ADMIN;
      * ADMIN_ROOT duy nhất do người triển khai khởi tạo.
      */
+
     @Transactional
     public AdminProfileResponse register(AdminRegisterRequest request) {
         if (!request.password().equals(request.confirmPassword())) {
             throw BusinessException.badRequest("Mật khẩu xác nhận không khớp");
         }
+
         String username = request.username().trim();
         if (adminUserRepository.existsByUsername(username)) {
             throw BusinessException.conflict("Tên đăng nhập đã tồn tại");
         }
+
+        String citizenId = request.citizenId().trim();
+
+        if (!citizenId.matches("^[0-9]{12}$")) {
+            throw BusinessException.badRequest(
+                    "Số CCCD phải gồm đúng 12 chữ số"
+            );
+        }
+
+        if (adminUserRepository.existsByCitizenId(citizenId)) {
+            throw BusinessException.conflict(
+                    "Số CCCD đã được sử dụng"
+            );
+        }
+
         String email = normalize(request.email());
         if (email != null && adminUserRepository.existsByEmailIgnoreCase(email)) {
             throw BusinessException.conflict("Email đã được sử dụng");
@@ -64,14 +81,17 @@ public class AuthService {
 
         AdminUser user = new AdminUser();
         user.setUsername(username);
+        user.setCitizenId(citizenId);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setFullName(request.fullName().trim());
         user.setEmail(email);
         user.setPhone(normalize(request.phone()));
         user.setRole(AdminRole.ADMIN);
         user.setStatus(AdminStatus.ACTIVE);
+
         return mapper.toProfile(adminUserRepository.save(user));
     }
+
 
     /** UC02. Thông báo lỗi chung cho sai thông tin và tài khoản bị khóa để không lộ trạng thái tài khoản. */
     @Transactional(readOnly = true)

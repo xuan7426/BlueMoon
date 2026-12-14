@@ -1,0 +1,1 @@
+package com.bluemoon.utility.repository;import com.bluemoon.utility.entity.UtilityServiceType;import org.springframework.data.jpa.repository.JpaRepository;import java.util.*;public interface UtilityServiceTypeRepository extends JpaRepository<UtilityServiceType,Long>{List<UtilityServiceType> findByStatusOrderByNameAsc(String status);}

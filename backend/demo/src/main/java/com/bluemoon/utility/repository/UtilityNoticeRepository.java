@@ -1,0 +1,1 @@
+package com.bluemoon.utility.repository;import com.bluemoon.utility.entity.UtilityNotice;import org.springframework.data.jpa.repository.JpaRepository;import java.util.*;public interface UtilityNoticeRepository extends JpaRepository<UtilityNotice,Long>{List<UtilityNotice> findByPeriod_IdOrderByNoticeDateDesc(Long id);}
